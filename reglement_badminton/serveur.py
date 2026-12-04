@@ -13,7 +13,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import ia_locale
+from .ia_locale import ConfigIA
 from .moteur import Moteur
 from .telechargement import DOSSIER_PDF, FICHIER_CORPUS
 
@@ -21,8 +21,9 @@ DOSSIER_STATIQUE = Path(__file__).resolve().parent / "statique"
 
 
 class Application:
-    def __init__(self, fichier_corpus: Path = FICHIER_CORPUS):
+    def __init__(self, fichier_corpus: Path = FICHIER_CORPUS, config_ia: ConfigIA | None = None):
         self.fichier_corpus = fichier_corpus
+        self.ia = config_ia or ConfigIA()
         self.corpus_brut = fichier_corpus.read_bytes()
         self.moteur = Moteur.depuis_fichier(fichier_corpus)
 
@@ -44,8 +45,11 @@ class Application:
                 }
                 for d in corpus["documents"]
             ],
-            "modeles_ia": ia_locale.modeles_disponibles(),
         }
+
+
+    def etat_ia(self) -> dict:
+        return {**self.ia.publique(), "modeles": self.ia.modeles()}
 
 
 def creer_gestionnaire(app: Application):
@@ -92,6 +96,8 @@ def creer_gestionnaire(app: Application):
                 self._fichier(DOSSIER_PDF, chemin.removeprefix("/pdf/"))
             elif chemin == "/api/infos":
                 self._json(app.infos())
+            elif chemin == "/api/ia/config":
+                self._json(app.etat_ia())
             elif chemin == "/api/corpus":
                 self._envoyer(app.corpus_brut, "application/json; charset=utf-8")
             elif chemin == "/api/question":
@@ -106,24 +112,46 @@ def creer_gestionnaire(app: Application):
                 self._json({"erreur": "introuvable"}, HTTPStatus.NOT_FOUND)
 
         def do_POST(self):
-            if urllib.parse.urlsplit(self.path).path != "/api/ia":
-                self._json({"erreur": "introuvable"}, HTTPStatus.NOT_FOUND)
+            chemin = urllib.parse.urlsplit(self.path).path
+            # Exiger du JSON empêche un autre site ouvert dans le navigateur d'appeler ces routes.
+            if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+                self._json({"erreur": "Content-Type application/json attendu"}, HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
                 return
             longueur = int(self.headers.get("Content-Length") or 0)
             try:
                 demande = json.loads(self.rfile.read(longueur) or b"{}")
-                question = demande["question"].strip()
-                resultat = app.moteur.interroger(question, 6, set(demande.get("docs") or []) or None)
-                texte = ia_locale.rediger_reponse(question, resultat["passages"], demande["modele"])
-                self._json({"reponse": texte, "passages": resultat["passages"]})
-            except Exception as erreur:
-                self._json({"erreur": f"Le modèle local n'a pas pu répondre : {erreur}"}, HTTPStatus.BAD_GATEWAY)
+            except ValueError:
+                self._json({"erreur": "JSON invalide"}, HTTPStatus.BAD_REQUEST)
+                return
+            if chemin == "/api/ia":
+                try:
+                    question = demande["question"].strip()
+                    resultat = app.moteur.interroger(question, 6, set(demande.get("docs") or []) or None)
+                    texte = app.ia.rediger_reponse(question, resultat["passages"], demande.get("modele"))
+                    self._json({"reponse": texte, "passages": resultat["passages"]})
+                except Exception as erreur:
+                    self._json({"erreur": f"Le modèle n'a pas pu répondre : {erreur}"}, HTTPStatus.BAD_GATEWAY)
+            elif chemin == "/api/ia/config":
+                # Enregistre les réglages puis vérifie la connexion.
+                try:
+                    app.ia.modifier(demande.get("url"), demande.get("cle"), demande.get("modele"))
+                except ValueError as erreur:
+                    self._json({"erreur": str(erreur)}, HTTPStatus.BAD_REQUEST)
+                    return
+                etat = app.ia.publique()
+                try:
+                    etat["modeles"] = app.ia.tester()
+                except Exception as erreur:
+                    etat["modeles"], etat["erreur"] = [], str(erreur)
+                self._json(etat)
+            else:
+                self._json({"erreur": "introuvable"}, HTTPStatus.NOT_FOUND)
 
     return Gestionnaire
 
 
-def demarrer(hote: str = "127.0.0.1", port: int = 8765) -> ThreadingHTTPServer:
-    app = Application()
+def demarrer(hote: str = "127.0.0.1", port: int = 8765, config_ia: ConfigIA | None = None) -> ThreadingHTTPServer:
+    app = Application(config_ia=config_ia)
     gestionnaire = creer_gestionnaire(app)
     for essai in range(20):  # si le port est pris, on essaie le suivant
         try:

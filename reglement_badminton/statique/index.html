@@ -33,12 +33,27 @@
       <button type="submit" class="bouton principal">Demander</button>
     </form>
     <div id="exemples" class="exemples"></div>
-    <div id="zone-ia" class="zone-ia" hidden>
-      <label>Réponse rédigée par l'IA locale (Ollama) :
-        <select id="modele-ia"></select>
-      </label>
-      <label class="case"><input type="checkbox" id="activer-ia"> activer</label>
+    <div id="zone-ia" class="zone-ia">
+      <label class="case"><input type="checkbox" id="activer-ia" disabled> Réponse rédigée par l'IA</label>
+      <select id="modele-ia" disabled title="Modèle utilisé"></select>
+      <span id="etat-ia" class="etat-ia">IA : vérification…</span>
+      <button type="button" id="bouton-reglages-ia" class="bouton">⚙ Réglages IA</button>
     </div>
+    <form id="reglages-ia" class="carte reglages-ia" hidden>
+      <h2>Serveur d'IA (API compatible OpenAI)</h2>
+      <p class="aide">Ollama sur cet ordinateur, dans un conteneur Docker (local ou sur une autre machine) ou tout serveur
+        compatible OpenAI. Exemples : <code>http://127.0.0.1:11434/v1</code>, <code>http://192.168.1.20:11434/v1</code>,
+        <code>http://serveur-docker:11434</code> (le suffixe <code>/v1</code> est ajouté si besoin).</p>
+      <label>Adresse du serveur <input id="ia-url" type="text" spellcheck="false" placeholder="http://127.0.0.1:11434/v1"></label>
+      <label>Clé d'API (facultative, inutile pour Ollama)
+        <input id="ia-cle" type="password" autocomplete="off" placeholder="aucune"></label>
+      <label class="case"><input type="checkbox" id="ia-effacer-cle"> effacer la clé enregistrée</label>
+      <div class="actions-reglages">
+        <button type="submit" class="bouton principal">Enregistrer et tester</button>
+        <button type="button" id="fermer-reglages-ia" class="bouton">Fermer</button>
+        <span id="resultat-test-ia" class="resultat-test"></span>
+      </div>
+    </form>
     <div id="resultats-question" class="resultats"></div>
   </main>
 

@@ -61,7 +61,7 @@ document.querySelectorAll(".onglet").forEach((b) => b.addEventListener("click", 
 
 async function demarrer() {
   etat.infos = await (await fetch("/api/infos")).json();
-  const { saison, documents, modeles_ia } = etat.infos;
+  const { saison, documents } = etat.infos;
   $("#sous-titre").textContent = `Guide du Badminton FFBaD — saison ${saison} · ${documents.length} textes · 100 % local`;
 
   const categories = [...new Set(documents.map((d) => d.categorie))];
@@ -84,11 +84,9 @@ async function demarrer() {
     poserQuestion();
   });
 
-  if (modeles_ia.length) {
-    $("#zone-ia").hidden = false;
-    $("#modele-ia").innerHTML = modeles_ia.map((m) => `<option>${echapper(m)}</option>`).join("");
-  }
   remplirTableTextes();
+  // Interrogé à part : un serveur d'IA distant lent ne retarde pas l'affichage.
+  fetch("/api/ia/config").then((r) => r.json()).then(appliquerEtatIA);
 }
 
 /* =========================================================================
@@ -133,8 +131,8 @@ async function poserQuestion() {
   }
 
   let html = "";
-  if (!$("#zone-ia").hidden && $("#activer-ia").checked) {
-    html += `<div class="carte reponse-ia" id="reponse-ia"><h2>Réponse rédigée (IA locale)</h2><span class="attente">Rédaction en cours avec ${echapper($("#modele-ia").value)}…</span></div>`;
+  if (!$("#activer-ia").disabled && $("#activer-ia").checked) {
+    html += `<div class="carte reponse-ia" id="reponse-ia"><h2>Réponse rédigée (IA)</h2><span class="attente">Rédaction en cours avec ${echapper($("#modele-ia").value)}…</span></div>`;
   }
   if (r.reponse_courte.length) {
     html += `<div class="carte reponse-courte"><h2>L'essentiel (phrases les plus pertinentes)</h2><ul>` +
@@ -178,11 +176,67 @@ async function redigerAvecIA(question, docs) {
       body: JSON.stringify({ question, docs, modele: $("#modele-ia").value }),
     });
     const r = await rep.json();
-    boite.innerHTML = `<h2>Réponse rédigée (IA locale)</h2>` + (r.erreur ? `<span class="vide">${echapper(r.erreur)}</span>` : echapper(r.reponse));
+    boite.innerHTML = `<h2>Réponse rédigée (IA)</h2>` + (r.erreur ? `<span class="vide">${echapper(r.erreur)}</span>` : echapper(r.reponse));
   } catch (e) {
-    boite.innerHTML = `<h2>Réponse rédigée (IA locale)</h2><span class="vide">Erreur : ${echapper(String(e))}</span>`;
+    boite.innerHTML = `<h2>Réponse rédigée (IA)</h2><span class="vide">Erreur : ${echapper(String(e))}</span>`;
   }
 }
+
+/* ---------- réglages du serveur d'IA ---------- */
+
+function appliquerEtatIA(ia) {
+  etat.ia = ia;
+  const modeles = ia.modeles || [];
+  const choix = modeles.includes(ia.modele) ? ia.modele : modeles[0];
+  $("#modele-ia").innerHTML = modeles.map((m) => `<option${m === choix ? " selected" : ""}>${echapper(m)}</option>`).join("");
+  $("#modele-ia").disabled = $("#activer-ia").disabled = !modeles.length;
+  if (!modeles.length) $("#activer-ia").checked = false;
+  $("#etat-ia").textContent = modeles.length
+    ? `IA connectée : ${ia.url} (${modeles.length} modèle${modeles.length > 1 ? "s" : ""})`
+    : `IA non disponible (${ia.url}) — facultatif`;
+  $("#etat-ia").classList.toggle("ok", modeles.length > 0);
+  $("#ia-url").value = ia.url;
+  $("#ia-cle").value = "";
+  $("#ia-cle").placeholder = ia.cle_definie ? "•••••• (enregistrée, laisser vide pour la garder)" : "aucune";
+  $("#ia-effacer-cle").checked = false;
+  $("#ia-effacer-cle").parentElement.hidden = !ia.cle_definie;
+}
+
+$("#bouton-reglages-ia").addEventListener("click", () => {
+  $("#reglages-ia").hidden = !$("#reglages-ia").hidden;
+  if (!$("#reglages-ia").hidden) $("#ia-url").focus();
+});
+$("#fermer-reglages-ia").addEventListener("click", () => ($("#reglages-ia").hidden = true));
+$("#modele-ia").addEventListener("change", () =>
+  // Le modèle choisi devient le modèle par défaut.
+  fetch("/api/ia/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ modele: $("#modele-ia").value }) }));
+
+$("#reglages-ia").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const resultat = $("#resultat-test-ia");
+  resultat.className = "resultat-test";
+  resultat.textContent = "Connexion…";
+  const corps = { url: $("#ia-url").value.trim() };
+  if ($("#ia-cle").value) corps.cle = $("#ia-cle").value;
+  else if ($("#ia-effacer-cle").checked) corps.cle = "";
+  try {
+    const r = await (await fetch("/api/ia/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) })).json();
+    if (r.modeles) appliquerEtatIA(r);
+    if (r.erreur) {
+      resultat.classList.add("echec");
+      resultat.textContent = `Échec : ${r.erreur}`;
+    } else if (!r.modeles.length) {
+      resultat.classList.add("echec");
+      resultat.textContent = "Serveur joint, mais aucun modèle installé (ex. : docker exec ollama ollama pull mistral).";
+    } else {
+      resultat.classList.add("succes");
+      resultat.textContent = `Connecté : ${r.modeles.length} modèle(s) disponible(s).`;
+    }
+  } catch (e) {
+    resultat.classList.add("echec");
+    resultat.textContent = `Erreur : ${e}`;
+  }
+});
 
 $("#resultats-question").addEventListener("click", (ev) => {
   const lien = ev.target.closest("a");

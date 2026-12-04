@@ -18,9 +18,8 @@ et **consulter le texte brut** des règlements, avec une recherche plein texte.
   synonymes du badminton) tourne en local.
 - Internet n'est utilisé **qu'une fois**, au premier lancement, pour télécharger les PDF officiels depuis le site de
   la FFBaD. Ensuite l'application fonctionne hors ligne.
-- **Option** : si [Ollama](https://ollama.com) est installé sur votre ordinateur avec un modèle (par ex.
-  `ollama pull mistral`), une case « IA locale » apparaît et un modèle de langage local rédige une réponse à partir
-  des extraits trouvés, en citant ses sources. Sans Ollama, l'application fonctionne normalement.
+- **Option IA** : un modèle de langage peut rédiger une réponse à partir des extraits trouvés, en citant ses sources.
+  Sans serveur d'IA, l'application fonctionne normalement. Voir [Réponse rédigée par une IA](#réponse-rédigée-par-une-ia-optionnel).
 
 ## Installation et lancement
 
@@ -35,9 +34,46 @@ Au premier lancement, les textes sont téléchargés dans `donnees/` (environ 15
 
 ```bash
 python app.py --port 9000 --sans-navigateur
+python app.py --ia-url http://192.168.1.20:11434/v1         # IA dans un Docker distant
 python telecharger_textes.py --saison 2027-2028 --forcer   # mettre à jour les textes
 python -m unittest discover -s tests                       # tests
 ```
+
+## Réponse rédigée par une IA (optionnel)
+
+L'application utilise l'**API compatible OpenAI** (`/v1/models`, `/v1/chat/completions`). Elle fonctionne donc avec :
+
+- **Ollama sur cet ordinateur** (réglage par défaut : `http://127.0.0.1:11434/v1`) ;
+- **Ollama dans un conteneur Docker**, sur cet ordinateur ou sur une autre machine du réseau ;
+- tout autre serveur compatible OpenAI (LM Studio, vLLM, LocalAI…), avec une clé d'API si besoin.
+
+### Ollama dans Docker
+
+```bash
+docker compose -f docker-compose.ollama.yml up -d                       # sur la machine Docker
+docker compose -f docker-compose.ollama.yml exec ollama ollama pull mistral
+```
+
+(ou : `docker run -d --name ollama -p 11434:11434 -v ollama:/root/.ollama ollama/ollama`,
+puis `docker exec ollama ollama pull mistral`)
+
+### Régler l'adresse du serveur
+
+Au choix, du plus prioritaire au moins prioritaire :
+
+1. **En ligne de commande** : `python app.py --ia-url http://192.168.1.20:11434/v1 --ia-modele mistral`
+   (et `--ia-cle …` si le serveur demande une clé) ;
+2. **Dans l'application** : bouton **⚙ Réglages IA** → adresse, clé éventuelle → « Enregistrer et tester ».
+   Le réglage est conservé dans `config_ia.json` (non versionné) ;
+3. **Variables d'environnement** : `REGLEMENT_IA_URL`, `REGLEMENT_IA_CLE`, `REGLEMENT_IA_MODELE`.
+
+L'adresse peut s'écrire `192.168.1.20:11434`, `http://serveur-docker:11434` ou avec `/v1` : le suffixe `/v1`
+est ajouté s'il manque. Le modèle choisi dans la liste devient le modèle par défaut.
+
+> Avec un serveur d'IA sur une autre machine, la question et les extraits du règlement sont envoyés à ce serveur
+> (et à lui seul). La clé d'API éventuelle est enregistrée en clair dans `config_ia.json` et n'est jamais renvoyée
+> à l'interface. Pour un Ollama exposé sur le réseau, préférez un réseau de confiance : Ollama n'a pas
+> d'authentification.
 
 ## Textes inclus (Guide du Badminton FFBaD, saison 2026-2027)
 
@@ -137,8 +173,9 @@ reglement_badminton/
   sources.py                   liste des textes inclus
   telechargement.py            téléchargement des PDF et extraction du texte
   moteur.py                    découpage en articles + moteur de recherche BM25
-  ia_locale.py                 réponse rédigée via Ollama (optionnel)
+  ia_locale.py                 réponse rédigée via une API compatible OpenAI (optionnel)
   serveur.py                   serveur HTTP local (bibliothèque standard)
   statique/                    interface (HTML, CSS, JavaScript)
-tests/                         tests du moteur
+tests/                         tests (moteur de recherche, connexion IA)
+docker-compose.ollama.yml      exemple : Ollama dans Docker
 ```

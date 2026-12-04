@@ -66,7 +66,19 @@ mark.actif { background: var(--surlignage-actif); outline: 2px solid var(--surli
   padding: 5px 12px; font-size: .85rem; cursor: pointer; color: var(--discret);
 }
 .exemples button:hover { color: var(--accent); border-color: var(--accent); }
-.zone-ia { display: flex; gap: 16px; align-items: center; margin-bottom: 12px; font-size: .9rem; color: var(--discret); }
+.zone-ia { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; font-size: .9rem; color: var(--discret); }
+.zone-ia select { padding: 5px 8px; max-width: 220px; }
+.etat-ia { color: var(--discret); font-size: .85rem; flex: 1; }
+.etat-ia.ok { color: #2e7d4f; }
+.reglages-ia { display: grid; gap: 10px; }
+.reglages-ia label { display: grid; gap: 4px; font-size: .9rem; font-weight: 600; }
+.reglages-ia label.case { display: inline-flex; font-weight: normal; }
+.reglages-ia input[type=text], .reglages-ia input[type=password] { border: 1px solid var(--bordure); border-radius: 8px; padding: 9px 12px; font-weight: normal; }
+.reglages-ia .aide { margin: 0; font-size: .85rem; color: var(--discret); line-height: 1.6; }
+.actions-reglages { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.resultat-test { font-size: .88rem; }
+.resultat-test.succes { color: #2e7d4f; }
+.resultat-test.echec { color: #b3261e; }
 
 .carte {
   background: var(--carte); border: 1px solid var(--bordure); border-radius: var(--rayon);
