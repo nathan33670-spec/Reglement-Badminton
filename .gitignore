@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+# Textes téléchargés depuis le site de la FFBaD (recréés par telecharger_textes.py)
+donnees/
