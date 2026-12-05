@@ -14,6 +14,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from . import reseau
 from .sources import REGLES_OFFICIELLES, SAISON_PAR_DEFAUT, SOURCES, URL_GDB
 
 RACINE = Path(__file__).resolve().parent.parent
@@ -33,14 +34,14 @@ def _telecharger(url: str, destination: Path) -> None:
     requete = urllib.request.Request(url, headers={"User-Agent": "reglement-badminton/1.0"})
     for essai in range(4):
         try:
-            with urllib.request.urlopen(requete, timeout=90) as reponse:
+            with reseau.ouvrir(requete, timeout=90) as reponse:
                 donnees = reponse.read()
             if not donnees.startswith(b"%PDF"):
-                raise ValueError("le fichier reçu n'est pas un PDF")
+                raise ValueError("le fichier reçu n'est pas un PDF (page de connexion du proxy ?)")
             destination.write_bytes(donnees)
             return
-        except Exception:  # réseau capricieux : on réessaie
-            if essai == 3:
+        except Exception as erreur:  # réseau capricieux : on réessaie
+            if essai == 3 or reseau.est_erreur_certificat(erreur):
                 raise
             time.sleep(2 ** essai)
 
@@ -108,11 +109,17 @@ def construire_corpus(saison: str = SAISON_PAR_DEFAUT, forcer: bool = False) -> 
             try:
                 _telecharger(doc["url"], fichier)
             except Exception as erreur:
+                if reseau.est_erreur_certificat(erreur):
+                    # Inutile d'essayer les autres textes : ils échoueraient tous de la même façon.
+                    sys.exit(f"\n⚠ Échec de la connexion sécurisée : {erreur}\n"
+                             + reseau.AIDE_CERTIFICAT.format(origine=reseau.origine_certificats))
                 print(f"        ⚠ échec ({erreur}) : texte ignoré", flush=True)
                 continue
         else:
             print(f"{prefixe} Déjà présent : {doc['titre']}", flush=True)
         documents.append({**doc, "pages": extraire_pages(fichier)})
+    if not documents:
+        sys.exit("\n⚠ Aucun texte n'a pu être téléchargé : vérifiez la connexion Internet puis relancez.")
     corpus = {"saison": saison, "source": URL_GDB, "documents": documents}
     FICHIER_CORPUS.write_text(json.dumps(corpus, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"\n{len(documents)} textes enregistrés dans {FICHIER_CORPUS}")

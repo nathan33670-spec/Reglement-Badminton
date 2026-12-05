@@ -29,6 +29,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from . import reseau
+
 URL_PAR_DEFAUT = "http://127.0.0.1:11434/v1"
 FICHIER_CONFIG = Path(__file__).resolve().parent.parent / "config_ia.json"
 
@@ -105,7 +107,7 @@ class ConfigIA:
         donnees = json.dumps(corps).encode() if corps is not None else None
         requete = urllib.request.Request(self.url + chemin, data=donnees, headers=entetes)
         try:
-            with urllib.request.urlopen(requete, timeout=delai) as reponse:
+            with reseau.ouvrir(requete, timeout=delai) as reponse:
                 return json.load(reponse)
         except urllib.error.HTTPError as erreur:
             detail = erreur.read().decode(errors="replace")[:300]

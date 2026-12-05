@@ -23,7 +23,8 @@ et **consulter le texte brut** des règlements, avec une recherche plein texte.
 
 ## Installation et lancement
 
-Python 3.9 ou plus récent est nécessaire.
+Python 3.9 ou plus récent est nécessaire (3.10 ou plus récent derrière un proxy d'entreprise).
+Sur macOS et Linux, la commande s'appelle souvent `python3` au lieu de `python`.
 
 ```bash
 python -m pip install -r requirements.txt   # une seule fois (pypdfium2, pour lire les PDF)
@@ -38,6 +39,26 @@ python app.py --ia-url http://192.168.1.20:11434/v1         # IA dans un Docker 
 python telecharger_textes.py --saison 2027-2028 --forcer   # mettre à jour les textes
 python -m unittest discover -s tests                       # tests
 ```
+
+### Derrière un proxy d'entreprise (erreur `CERTIFICATE_VERIFY_FAILED`)
+
+Les proxys d'entreprise inspectent souvent le HTTPS avec leur propre certificat. Celui-ci est installé dans le
+magasin de certificats du système (Trousseau macOS, Windows), mais Python ne le consulte pas toujours.
+
+1. `python3 -m pip install -r requirements.txt` installe `truststore` : l'application utilise alors les certificats
+   du système, ce qui suffit en général ;
+2. sinon, indiquez le fichier de certificats (PEM) de l'entreprise :
+   `python3 app.py --ca /chemin/certificat.pem` (ou la variable `REGLEMENT_CA_BUNDLE`). Les variables
+   `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE` et `SSL_CERT_FILE` sont aussi reconnues ;
+3. sur macOS, on peut exporter les certificats du Trousseau :
+   ```bash
+   security find-certificate -a -p /Library/Keychains/System.keychain \
+     /System/Library/Keychains/SystemRootCertificates.keychain > ~/certificats.pem
+   python3 app.py --ca ~/certificats.pem
+   ```
+
+La vérification des certificats n'est jamais désactivée. Le proxy (variables `HTTPS_PROXY` ou réglages système)
+est pris en compte automatiquement.
 
 ## Réponse rédigée par une IA (optionnel)
 
@@ -173,9 +194,10 @@ reglement_badminton/
   sources.py                   liste des textes inclus
   telechargement.py            téléchargement des PDF et extraction du texte
   moteur.py                    découpage en articles + moteur de recherche BM25
+  reseau.py                    accès HTTPS (certificats du système, proxy d'entreprise)
   ia_locale.py                 réponse rédigée via une API compatible OpenAI (optionnel)
   serveur.py                   serveur HTTP local (bibliothèque standard)
   statique/                    interface (HTML, CSS, JavaScript)
-tests/                         tests (moteur de recherche, connexion IA)
+tests/                         tests (moteur de recherche, connexion IA, certificats)
 docker-compose.ollama.yml      exemple : Ollama dans Docker
 ```
