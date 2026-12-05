@@ -15,13 +15,14 @@ from pathlib import Path
 
 from .ia_locale import ConfigIA
 from .moteur import Moteur
-from .telechargement import DOSSIER_PDF, FICHIER_CORPUS
+from . import chemins
 
 DOSSIER_STATIQUE = Path(__file__).resolve().parent / "statique"
 
 
 class Application:
-    def __init__(self, fichier_corpus: Path = FICHIER_CORPUS, config_ia: ConfigIA | None = None):
+    def __init__(self, fichier_corpus: Path | None = None, config_ia: ConfigIA | None = None):
+        fichier_corpus = fichier_corpus or chemins.fichier_corpus()
         self.fichier_corpus = fichier_corpus
         self.ia = config_ia or ConfigIA()
         self.corpus_brut = fichier_corpus.read_bytes()
@@ -41,7 +42,7 @@ class Application:
                     "pages": len(d["pages"]),
                     "url": d["url"],
                     "fichier": d["fichier"],
-                    "pdf_local": (DOSSIER_PDF / d["fichier"]).exists(),
+                    "pdf_local": (chemins.dossier_pdf() / d["fichier"]).exists(),
                 }
                 for d in corpus["documents"]
             ],
@@ -93,7 +94,7 @@ def creer_gestionnaire(app: Application):
             elif chemin.startswith("/statique/"):
                 self._fichier(DOSSIER_STATIQUE, chemin.removeprefix("/statique/"))
             elif chemin.startswith("/pdf/"):
-                self._fichier(DOSSIER_PDF, chemin.removeprefix("/pdf/"))
+                self._fichier(chemins.dossier_pdf(), chemin.removeprefix("/pdf/"))
             elif chemin == "/api/infos":
                 self._json(app.infos())
             elif chemin == "/api/ia/config":

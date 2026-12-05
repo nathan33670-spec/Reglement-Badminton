@@ -11,7 +11,7 @@ L'application parle l'API compatible OpenAI (``/v1/models`` et
 
 Le réglage se fait, du plus prioritaire au moins prioritaire :
 1. en ligne de commande : ``--ia-url``, ``--ia-cle``, ``--ia-modele`` ;
-2. dans l'application (bouton « Réglages IA »), enregistré dans ``config_ia.json`` ;
+2. dans l'application (bouton « Réglages IA »), enregistré dans ``config_ia.json`` (dossier de données) ;
 3. par variables d'environnement : ``REGLEMENT_IA_URL``, ``REGLEMENT_IA_CLE``,
    ``REGLEMENT_IA_MODELE``.
 
@@ -29,10 +29,9 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from . import reseau
+from . import chemins, reseau
 
 URL_PAR_DEFAUT = "http://127.0.0.1:11434/v1"
-FICHIER_CONFIG = Path(__file__).resolve().parent.parent / "config_ia.json"
 
 CONSIGNE = (
     "Tu es un assistant expert du règlement des compétitions de badminton de la "
@@ -62,7 +61,8 @@ class ConfigIA:
     """Réglages de connexion au serveur de modèles (partagés par le serveur web)."""
 
     def __init__(self, url: str | None = None, cle: str | None = None, modele: str | None = None,
-                 fichier: Path = FICHIER_CONFIG):
+                 fichier: Path | None = None):
+        fichier = fichier or chemins.fichier_config_ia()
         self.fichier = fichier
         self._verrou = threading.Lock()
         reglages = {

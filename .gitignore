@@ -3,3 +3,7 @@ __pycache__/
 # Textes téléchargés depuis le site de la FFBaD (recréés par telecharger_textes.py)
 donnees/
 config_ia.json
+reglement-badminton.json
+dist/
+build/
+*.spec.bak

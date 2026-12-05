@@ -11,6 +11,31 @@ et **consulter le texte brut** des règlements, avec une recherche plein texte.
   navigation d'une occurrence à l'autre (▲ ▼ ou Entrée / Maj+Entrée).
 - **Onglet « Textes inclus »** : la liste des textes, avec un lien vers la source officielle.
 
+## Version portable (sans installation)
+
+Téléchargez l'archive de votre système dans les
+[Releases](https://github.com/nathan33670-spec/Reglement-Badminton/releases/latest), décompressez-la et lancez
+`ReglementBadminton` (`ReglementBadminton.exe` sous Windows). Aucune installation, aucun Python nécessaire.
+
+| Système | Archive |
+|---|---|
+| Windows 10/11 64 bits | `ReglementBadminton-<version>-windows-x64.zip` |
+| macOS Apple Silicon | `ReglementBadminton-<version>-macos-arm64.zip` |
+| macOS Intel | `ReglementBadminton-<version>-macos-x64.zip` |
+| Linux 64 bits | `ReglementBadminton-<version>-linux-x64.tar.gz` |
+
+- **Dossier de données** : au premier lancement, le programme demande où le créer. Appuyez sur Entrée pour l'emplacement
+  par défaut, un dossier `data` à côté du programme (ou `~/ReglementBadminton-data` si ce dossier n'est pas
+  modifiable). Le choix est mémorisé dans `reglement-badminton.json`, à côté du programme.
+  `--changer-dossier` repose la question, `--data CHEMIN` impose un dossier (variable `REGLEMENT_DATA`).
+- **Clé USB** : copiez le programme et son dossier `data` : tout fonctionne hors ligne.
+- Les programmes ne sont pas signés : Windows SmartScreen (« Informations complémentaires » › « Exécuter quand
+  même ») et macOS Gatekeeper (clic droit › Ouvrir, ou `xattr -d com.apple.quarantine ReglementBadminton`) peuvent
+  demander une confirmation au premier lancement.
+- Une release est publiée automatiquement à **chaque push sur `main`** (workflow `.github/workflows/release.yml`,
+  version `<VERSION>.<numéro de build>`). Pour fabriquer l'exécutable soi-même :
+  `pip install -r requirements.txt pyinstaller && pyinstaller reglement_badminton.spec`.
+
 ## 100 % local
 
 - L'interface est une page web servie par un petit serveur Python qui n'écoute **que sur votre ordinateur** (127.0.0.1).
@@ -31,10 +56,12 @@ python -m pip install -r requirements.txt   # une seule fois (pypdfium2, pour li
 python app.py                               # ouvre l'application dans le navigateur
 ```
 
-Au premier lancement, les textes sont téléchargés dans `donnees/` (environ 15 Mo). Options :
+Au premier lancement, les textes sont téléchargés dans `donnees/` (environ 15 Mo) ; `--data` permet de choisir un
+autre dossier. Options :
 
 ```bash
 python app.py --port 9000 --sans-navigateur
+python app.py --data ~/BadmintonDonnees                    # dossier de données choisi (mémorisé)
 python app.py --ia-url http://192.168.1.20:11434/v1         # IA dans un Docker distant
 python telecharger_textes.py --saison 2027-2028 --forcer   # mettre à jour les textes
 python -m unittest discover -s tests                       # tests
@@ -194,10 +221,14 @@ reglement_badminton/
   sources.py                   liste des textes inclus
   telechargement.py            téléchargement des PDF et extraction du texte
   moteur.py                    découpage en articles + moteur de recherche BM25
+  chemins.py                   emplacement du dossier de données (choisi, mémorisé)
   reseau.py                    accès HTTPS (certificats du système, proxy d'entreprise)
   ia_locale.py                 réponse rédigée via une API compatible OpenAI (optionnel)
   serveur.py                   serveur HTTP local (bibliothèque standard)
   statique/                    interface (HTML, CSS, JavaScript)
 tests/                         tests (moteur de recherche, connexion IA, certificats)
 docker-compose.ollama.yml      exemple : Ollama dans Docker
+reglement_badminton.spec       fabrication de l'exécutable portable (PyInstaller)
+outils/                        archive de release et LISEZMOI des versions portables
+.github/workflows/release.yml  release automatique Linux / Windows / macOS à chaque push sur main
 ```

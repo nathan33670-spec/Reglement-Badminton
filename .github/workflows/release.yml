@@ -1,0 +1,104 @@
+# Fabrique la version portable (Linux, Windows, macOS) et publie une release
+# GitHub à chaque push sur main. Version : <contenu de VERSION>.<numéro du build>.
+name: Release portable
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: echo "version=$(tr -d '[:space:]' < VERSION).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04      # glibc ancienne : compatible avec plus de distributions
+            plateforme: linux-x64
+          - os: windows-latest
+            plateforme: windows-x64
+          - os: macos-latest      # Apple Silicon (M1 et suivants)
+            plateforme: macos-arm64
+          - os: macos-15-intel    # Mac Intel
+            plateforme: macos-x64
+    runs-on: ${{ matrix.os }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dépendances
+        run: python -m pip install -r requirements.txt pyinstaller
+      - name: Tests
+        run: python -m unittest discover -s tests -v
+      - name: Numéro de version
+        shell: bash
+        run: printf 'VERSION = "%s"\n' "$VERSION" > reglement_badminton/version.py
+      - name: Fabrication de l'exécutable portable
+        run: pyinstaller --noconfirm --clean reglement_badminton.spec
+      - name: Vérification de l'exécutable
+        shell: bash
+        run: |
+          ./dist/ReglementBadminton* --version
+          ./dist/ReglementBadminton* --version | grep -q "$VERSION"
+      - name: Archive
+        run: python outils/empaqueter.py ${{ env.VERSION }} ${{ matrix.plateforme }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.plateforme }}
+          path: dist/release/*
+          if-no-files-found: error
+
+  release:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artefacts
+          merge-multiple: true
+      - name: Publication de la release
+        run: |
+          ls -la artefacts
+          cat > notes.md <<NOTES
+          Version portable (aucune installation) construite automatiquement depuis \`${GITHUB_SHA::7}\`.
+
+          | Système | Fichier |
+          |---|---|
+          | Windows 10/11 (64 bits) | \`ReglementBadminton-${VERSION}-windows-x64.zip\` |
+          | macOS Apple Silicon (M1…) | \`ReglementBadminton-${VERSION}-macos-arm64.zip\` |
+          | macOS Intel | \`ReglementBadminton-${VERSION}-macos-x64.zip\` |
+          | Linux 64 bits | \`ReglementBadminton-${VERSION}-linux-x64.tar.gz\` |
+
+          Décompressez l'archive puis lancez \`ReglementBadminton\`. Au premier lancement, le programme demande où créer
+          son dossier de données (par défaut : \`data\` à côté du programme) et télécharge les textes officiels FFBaD.
+          Le fichier \`LISEZMOI.txt\` de l'archive détaille le lancement (SmartScreen, Gatekeeper) et les options.
+          NOTES
+          gh release create "v${VERSION}" artefacts/* \
+            --repo "${GITHUB_REPOSITORY}" \
+            --target "${GITHUB_SHA}" \
+            --title "Règlement Badminton ${VERSION}" \
+            --notes-file notes.md \
+            --latest
