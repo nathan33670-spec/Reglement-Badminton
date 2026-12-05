@@ -1,2 +1,5 @@
 # Nécessaire uniquement pour extraire le texte des PDF (premier lancement).
 pypdfium2>=4.0
+# Utilise les certificats du système (Trousseau macOS, Windows) : indispensable
+# derrière un proxy d'entreprise qui inspecte le HTTPS.
+truststore>=0.9; python_version >= "3.10"
