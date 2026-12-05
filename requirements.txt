@@ -1,0 +1,2 @@
+# Nécessaire uniquement pour extraire le texte des PDF (premier lancement).
+pypdfium2>=4.0

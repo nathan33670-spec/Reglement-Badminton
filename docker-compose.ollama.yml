@@ -1,0 +1,29 @@
+# Exemple : Ollama dans un conteneur Docker, utilisable par l'application
+# (sur cette machine ou sur une autre machine du réseau).
+#
+#   docker compose -f docker-compose.ollama.yml up -d
+#   docker compose -f docker-compose.ollama.yml exec ollama ollama pull mistral
+#
+# Puis, dans l'application : « Réglages IA » -> http://<adresse-de-la-machine>:11434/v1
+# (ou : python app.py --ia-url http://<adresse-de-la-machine>:11434/v1)
+services:
+  ollama:
+    image: ollama/ollama
+    container_name: ollama
+    restart: unless-stopped
+    ports:
+      # « 11434:11434 » rend Ollama accessible depuis le réseau local ;
+      # remplacer par « 127.0.0.1:11434:11434 » pour le limiter à cette machine.
+      - "11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+    # Décommenter pour utiliser une carte graphique NVIDIA :
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+volumes:
+  ollama:

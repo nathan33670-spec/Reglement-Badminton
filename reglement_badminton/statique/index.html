@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Règlement des compétitions de badminton</title>
+  <link rel="stylesheet" href="/statique/style.css">
+</head>
+<body>
+  <header class="entete">
+    <div class="marque">
+      <span class="logo" aria-hidden="true">🏸</span>
+      <div>
+        <h1>Règlement des compétitions de badminton</h1>
+        <p class="sous-titre" id="sous-titre">Textes officiels FFBaD · chargement…</p>
+      </div>
+    </div>
+    <nav class="onglets" role="tablist">
+      <button role="tab" class="onglet actif" data-onglet="questions" aria-selected="true">Poser une question</button>
+      <button role="tab" class="onglet" data-onglet="reglement" aria-selected="false">Consulter le règlement</button>
+      <button role="tab" class="onglet" data-onglet="textes" aria-selected="false">Textes inclus</button>
+    </nav>
+  </header>
+
+  <!-- ===================== Onglet 1 : questions ===================== -->
+  <main id="questions" class="panneau actif" role="tabpanel">
+    <form id="form-question" class="barre-question">
+      <input id="champ-question" type="search" autocomplete="off" autofocus
+             placeholder="Ex. : Combien de temps dure l'intervalle à 11 points ?">
+      <select id="filtre-categorie" title="Limiter la recherche à une catégorie de textes">
+        <option value="">Tous les textes</option>
+      </select>
+      <button type="submit" class="bouton principal">Demander</button>
+    </form>
+    <div id="exemples" class="exemples"></div>
+    <div id="zone-ia" class="zone-ia">
+      <label class="case"><input type="checkbox" id="activer-ia" disabled> Réponse rédigée par l'IA</label>
+      <select id="modele-ia" disabled title="Modèle utilisé"></select>
+      <span id="etat-ia" class="etat-ia">IA : vérification…</span>
+      <button type="button" id="bouton-reglages-ia" class="bouton">⚙ Réglages IA</button>
+    </div>
+    <form id="reglages-ia" class="carte reglages-ia" hidden>
+      <h2>Serveur d'IA (API compatible OpenAI)</h2>
+      <p class="aide">Ollama sur cet ordinateur, dans un conteneur Docker (local ou sur une autre machine) ou tout serveur
+        compatible OpenAI. Exemples : <code>http://127.0.0.1:11434/v1</code>, <code>http://192.168.1.20:11434/v1</code>,
+        <code>http://serveur-docker:11434</code> (le suffixe <code>/v1</code> est ajouté si besoin).</p>
+      <label>Adresse du serveur <input id="ia-url" type="text" spellcheck="false" placeholder="http://127.0.0.1:11434/v1"></label>
+      <label>Clé d'API (facultative, inutile pour Ollama)
+        <input id="ia-cle" type="password" autocomplete="off" placeholder="aucune"></label>
+      <label class="case"><input type="checkbox" id="ia-effacer-cle"> effacer la clé enregistrée</label>
+      <div class="actions-reglages">
+        <button type="submit" class="bouton principal">Enregistrer et tester</button>
+        <button type="button" id="fermer-reglages-ia" class="bouton">Fermer</button>
+        <span id="resultat-test-ia" class="resultat-test"></span>
+      </div>
+    </form>
+    <div id="resultats-question" class="resultats"></div>
+  </main>
+
+  <!-- ===================== Onglet 2 : règlement ===================== -->
+  <main id="reglement" class="panneau" role="tabpanel" hidden>
+    <aside class="liste-docs">
+      <input id="filtre-docs" type="search" placeholder="Filtrer les textes…">
+      <div id="arbre-docs"></div>
+    </aside>
+    <section class="lecteur">
+      <form id="form-recherche" class="barre-recherche">
+        <input id="champ-recherche" type="search" autocomplete="off" placeholder="Rechercher dans le règlement…">
+        <select id="portee-recherche">
+          <option value="tous">dans tous les textes</option>
+          <option value="doc">dans ce texte</option>
+        </select>
+        <label class="case" title="Ne trouver que des mots entiers"><input type="checkbox" id="mot-entier"> mot entier</label>
+        <button type="submit" class="bouton principal">Rechercher</button>
+        <span class="navigation-resultats">
+          <button type="button" id="precedent" class="bouton" title="Occurrence précédente (Maj+Entrée)">▲</button>
+          <span id="compteur">–</span>
+          <button type="button" id="suivant" class="bouton" title="Occurrence suivante (Entrée)">▼</button>
+        </span>
+      </form>
+      <div class="corps-lecteur">
+        <div id="resultats-recherche" class="resultats-recherche" hidden></div>
+        <article id="texte-doc" class="texte-doc">
+          <p class="vide">Choisissez un texte dans la liste de gauche ou lancez une recherche.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================== Onglet 3 : textes ===================== -->
+  <main id="textes" class="panneau" role="tabpanel" hidden>
+    <div class="page-textes">
+      <p id="intro-textes"></p>
+      <div id="table-textes"></div>
+      <p class="note">Pour mettre à jour les textes (nouvelle saison) : <code>python telecharger_textes.py --saison AAAA-AAAA --forcer</code>.
+        Les réponses de l'application sont des aides à la lecture : en cas de doute, seul le texte officiel fait foi.</p>
+    </div>
+  </main>
+
+  <script src="/statique/app.js"></script>
+</body>
+</html>

@@ -1,1 +1,181 @@
-# Reglement-Badminton
+# Règlement des compétitions de badminton — assistant 100 % local
+
+Petite application Python pour **poser des questions** sur le règlement des compétitions de badminton (FFBaD)
+et **consulter le texte brut** des règlements, avec une recherche plein texte.
+
+- **Onglet « Poser une question »** : vous posez une question en français. Le moteur cherche les passages les plus
+  pertinents (articles, numéros de règle, page) et affiche les phrases clés, avec des liens vers le texte complet
+  et vers le PDF officiel.
+- **Onglet « Consulter le règlement »** : liste de tous les textes, lecture du texte intégral, recherche dans tous
+  les textes ou dans le texte ouvert (sans tenir compte des accents ni des majuscules, option « mot entier »),
+  navigation d'une occurrence à l'autre (▲ ▼ ou Entrée / Maj+Entrée).
+- **Onglet « Textes inclus »** : la liste des textes, avec un lien vers la source officielle.
+
+## 100 % local
+
+- L'interface est une page web servie par un petit serveur Python qui n'écoute **que sur votre ordinateur** (127.0.0.1).
+- Aucune question n'est envoyée sur Internet : la recherche (algorithme BM25 avec normalisation du français et
+  synonymes du badminton) tourne en local.
+- Internet n'est utilisé **qu'une fois**, au premier lancement, pour télécharger les PDF officiels depuis le site de
+  la FFBaD. Ensuite l'application fonctionne hors ligne.
+- **Option IA** : un modèle de langage peut rédiger une réponse à partir des extraits trouvés, en citant ses sources.
+  Sans serveur d'IA, l'application fonctionne normalement. Voir [Réponse rédigée par une IA](#réponse-rédigée-par-une-ia-optionnel).
+
+## Installation et lancement
+
+Python 3.9 ou plus récent est nécessaire.
+
+```bash
+python -m pip install -r requirements.txt   # une seule fois (pypdfium2, pour lire les PDF)
+python app.py                               # ouvre l'application dans le navigateur
+```
+
+Au premier lancement, les textes sont téléchargés dans `donnees/` (environ 15 Mo). Options :
+
+```bash
+python app.py --port 9000 --sans-navigateur
+python app.py --ia-url http://192.168.1.20:11434/v1         # IA dans un Docker distant
+python telecharger_textes.py --saison 2027-2028 --forcer   # mettre à jour les textes
+python -m unittest discover -s tests                       # tests
+```
+
+## Réponse rédigée par une IA (optionnel)
+
+L'application utilise l'**API compatible OpenAI** (`/v1/models`, `/v1/chat/completions`). Elle fonctionne donc avec :
+
+- **Ollama sur cet ordinateur** (réglage par défaut : `http://127.0.0.1:11434/v1`) ;
+- **Ollama dans un conteneur Docker**, sur cet ordinateur ou sur une autre machine du réseau ;
+- tout autre serveur compatible OpenAI (LM Studio, vLLM, LocalAI…), avec une clé d'API si besoin.
+
+### Ollama dans Docker
+
+```bash
+docker compose -f docker-compose.ollama.yml up -d                       # sur la machine Docker
+docker compose -f docker-compose.ollama.yml exec ollama ollama pull mistral
+```
+
+(ou : `docker run -d --name ollama -p 11434:11434 -v ollama:/root/.ollama ollama/ollama`,
+puis `docker exec ollama ollama pull mistral`)
+
+### Régler l'adresse du serveur
+
+Au choix, du plus prioritaire au moins prioritaire :
+
+1. **En ligne de commande** : `python app.py --ia-url http://192.168.1.20:11434/v1 --ia-modele mistral`
+   (et `--ia-cle …` si le serveur demande une clé) ;
+2. **Dans l'application** : bouton **⚙ Réglages IA** → adresse, clé éventuelle → « Enregistrer et tester ».
+   Le réglage est conservé dans `config_ia.json` (non versionné) ;
+3. **Variables d'environnement** : `REGLEMENT_IA_URL`, `REGLEMENT_IA_CLE`, `REGLEMENT_IA_MODELE`.
+
+L'adresse peut s'écrire `192.168.1.20:11434`, `http://serveur-docker:11434` ou avec `/v1` : le suffixe `/v1`
+est ajouté s'il manque. Le modèle choisi dans la liste devient le modèle par défaut.
+
+> Avec un serveur d'IA sur une autre machine, la question et les extraits du règlement sont envoyés à ce serveur
+> (et à lui seul). La clé d'API éventuelle est enregistrée en clair dans `config_ia.json` et n'est jamais renvoyée
+> à l'interface. Pour un Ollama exposé sur le réseau, préférez un réseau de confiance : Ollama n'a pas
+> d'authentification.
+
+## Textes inclus (Guide du Badminton FFBaD, saison 2026-2027)
+
+Source : [Guide du Badminton](https://gdb.ffbad.org) et
+[Règles officielles du badminton](https://echange.ffbad.org/index.php/s/MxWt2qiWBgyK4Kq) publiés par la FFBaD.
+La liste se modifie dans `reglement_badminton/sources.py`.
+
+**Règles du jeu**
+
+- Règles officielles du badminton (traduction FFBaD des Laws of Badminton BWF)
+- 03.00 Règles du jeu (renvois et règles applicables)
+
+**Règlement général des compétitions**
+
+- 03.01 Règlement général des compétitions (RGC)
+- 03.01.A01 Invitation à une compétition
+- 03.01.A02 Règlement particulier d'une compétition
+- 03.01.A03 Convocation à une compétition
+- 03.01.A04 Placement des têtes de série et des places vacantes
+- 03.01.A05 Distribution des têtes de série et séparation par provenance
+- 03.01.A06 Méthode de tirage au sort des tableaux
+- 03.01.A07 Durées moyennes indicatives des matches
+- 03.01.A08 Terrain Poussins
+- 03.01.A09 Définitions des compétitions
+- 03.01.A10 Interdiction de conseil aux jeunes joueurs
+- 03.01.A12 Formats des tableaux et des compétitions
+- 03.01.A13 Logiciels compétition agréés
+- 03.01.A14 Rencontres nocturnes
+
+**Règlements sportifs généraux**
+
+- 03.02 Autorisation et homologation des tournois
+- 03.04 Intégration des résultats
+- 03.06 Règlement du classement des joueurs
+- 03.06.A01 Coefficients du calcul du classement
+- 03.07 Tenues vestimentaires et publicité
+- 03.07.A01 Tenues pour les championnats de France individuels
+- 03.08 Publicité sur la surface de jeu
+- 03.09 Plateau MiniBad
+- 03.10 Rencontre départementale jeunes
+- 03.11 Rencontres PromoBad
+
+**Statut des joueurs**
+
+- 02.04 Catégories d'âge
+- 02.04.A01 Tableau des catégories d'âge
+- 02.02 Statut des joueurs étrangers
+- 02.03 Règlement des mutations
+
+**Compétitions fédérales**
+
+- 04.00.A01 Compétitions fédérales individuelles : modalités
+- 04.00.A02 Frais d'engagement
+- 04.01 Championnats de France : règlement
+- 04.01.A01 Championnats de France : règles de sélection
+- 04.01.A02 Championnats de France : dispositions de la saison
+- 04.02 Championnats de France Jeunes : règlement
+- 04.02.A01 Championnats de France Jeunes : dispositions de la saison
+- 04.02.A02 Championnats de France Jeunes : règles de sélection
+- 04.03 Circuit Élite Jeunes : règlement
+- 04.03.A01 Circuit Élite Jeunes : dispositions de la saison
+- 04.03.A02 Circuit Élite Jeunes : classement
+- 04.04 Brassage d'Accession CEJ (BAC)
+- 04.05 Championnats de France Parabadminton : règlement
+- 04.05.A01 Championnats de France Parabadminton : dispositions de la saison
+- 04.06 Championnats de France Vétérans : règlement
+- 04.06.A01 Championnats de France Vétérans : dispositions de la saison
+- 04.07 Interclubs nationaux : règlement
+- 04.07.A01 Interclubs nationaux : dispositions de la saison
+- 04.07.A02 Interclubs nationaux : amendes et pénalités
+- 04.07.A04 Interclubs nationaux : déroulement d'une rencontre
+- 04.07.A05 Interclubs nationaux : phases finales et barrages
+- 04.07.A07 Interclubs nationaux : constitution des poules
+- 04.07.A09 Interclubs nationaux : justificatifs d'identité
+
+**Discipline et conduite**
+
+- 07.01 Examen des réclamations et litiges
+- 07.01.A01 Droits de consignation
+- 07.04 Gestion des cartons et des sanctions
+- 07.05 Gestion des forfaits et des sanctions
+- 07.06 Règlement cadre des pénalités sportives
+- 07.07 Code de conduite des conseillers, entraîneurs et éducateurs
+- 07.08 Code de conduite des joueurs
+- 07.09 Code de conduite des officiels techniques
+- 07.12 Charte et gestion des officiels techniques
+
+> Les réponses sont des aides à la lecture, extraites automatiquement des textes officiels.
+> En cas de doute, seul le texte officiel publié par la FFBaD fait foi.
+
+## Organisation du code
+
+```
+app.py                         point d'entrée (serveur local + ouverture du navigateur)
+telecharger_textes.py          téléchargement / mise à jour des textes
+reglement_badminton/
+  sources.py                   liste des textes inclus
+  telechargement.py            téléchargement des PDF et extraction du texte
+  moteur.py                    découpage en articles + moteur de recherche BM25
+  ia_locale.py                 réponse rédigée via une API compatible OpenAI (optionnel)
+  serveur.py                   serveur HTTP local (bibliothèque standard)
+  statique/                    interface (HTML, CSS, JavaScript)
+tests/                         tests (moteur de recherche, connexion IA)
+docker-compose.ollama.yml      exemple : Ollama dans Docker
+```
