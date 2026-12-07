@@ -104,8 +104,8 @@ def demander_dossier(defaut: Path) -> Path:
         print(f"⚠ Impossible d'écrire dans {dossier}. Choisissez un autre dossier.")
 
 
-def choisir(option: str | None = None, redemander: bool = False) -> Path:
-    """Détermine (et crée) le dossier de données, puis le mémorise."""
+def choisir(option: str | None = None, redemander: bool = False, memoriser: bool = True) -> Path:
+    """Détermine (et crée) le dossier de données, puis le mémorise (sauf ``memoriser=False``)."""
     global _dossier
     choix = Path(option).expanduser() if option else None
     if choix is None and os.environ.get("REGLEMENT_DATA"):
@@ -119,7 +119,7 @@ def choisir(option: str | None = None, redemander: bool = False) -> Path:
     choix = choix.resolve()
     if not _modifiable(choix):
         raise SystemExit(f"⚠ Impossible de créer ou d'écrire dans le dossier de données : {choix}")
-    if option or redemander or EST_PORTABLE:
+    if memoriser and (option or redemander or EST_PORTABLE):
         memoriser_choix(choix)
     _dossier = choix
     return choix

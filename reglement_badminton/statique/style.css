@@ -159,3 +159,9 @@ code { background: var(--fond); padding: 1px 5px; border-radius: 4px; }
   .resultats-recherche { width: auto; max-height: 240px; }
   .texte-doc { max-height: 70vh; }
 }
+
+/* ---------- version en ligne (GitHub Pages) ---------- */
+.bandeau-statique {
+  background: #fff8e1; border: 1px solid #f3d27a; border-radius: var(--rayon);
+  padding: 10px 14px; margin: 0 0 14px; font-size: .88rem; line-height: 1.5;
+}

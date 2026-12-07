@@ -1,0 +1,53 @@
+# Publie la version en ligne (GitHub Pages) à chaque push sur main.
+# Le site est statique : il utilise la copie des textes du dossier reglements/
+# et ne se met pas à jour tout seul.
+#
+# Activation (une seule fois) : Settings > Pages > Build and deployment >
+# Source : « GitHub Actions ».
+name: GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # date des textes = date du dernier commit de reglements/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Tests (dont la parité des moteurs Python et JavaScript)
+        run: python -m unittest discover -s tests -v
+      - name: Construction du site
+        run: python outils/construire_site.py site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  publier:
+    needs: construire
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - id: deploiement
+        uses: actions/deploy-pages@v4

@@ -7,3 +7,4 @@ reglement-badminton.json
 dist/
 build/
 *.spec.bak
+site/

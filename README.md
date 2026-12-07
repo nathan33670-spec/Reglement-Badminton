@@ -11,6 +11,23 @@ et **consulter le texte brut** des règlements, avec une recherche plein texte.
   navigation d'une occurrence à l'autre (▲ ▼ ou Entrée / Maj+Entrée).
 - **Onglet « Textes inclus »** : la liste des textes, avec un lien vers la source officielle.
 
+## Version en ligne (GitHub Pages)
+
+**https://nathan33670-spec.github.io/Reglement-Badminton/** : la même interface (questions, consultation, recherche),
+sans rien installer. Tout se passe dans le navigateur : aucune question n'est envoyée à un serveur.
+
+- Les textes sont la copie du dossier [`reglements/`](reglements/) du dépôt : ils **ne se mettent pas à jour**
+  automatiquement (la date de la copie est affichée en haut de la page).
+- Pas de réponse rédigée par IA dans cette version (elle demanderait un serveur).
+- Le site est republié à chaque push sur `main` (workflow `.github/workflows/pages.yml`). Pour le construire
+  localement : `python outils/construire_site.py` (résultat dans `site/`).
+- Activation, une seule fois : *Settings › Pages › Build and deployment › Source : GitHub Actions*.
+
+## Règlements actuels
+
+Le dossier [`reglements/`](reglements/) contient les PDF officiels actuels et leur texte extrait, avec la liste des
+sources. Mise à jour : `python telecharger_textes.py --data reglements --forcer`, puis commit du dossier.
+
 ## Version portable (sans installation)
 
 Téléchargez l'archive de votre système dans les
@@ -225,10 +242,12 @@ reglement_badminton/
   reseau.py                    accès HTTPS (certificats du système, proxy d'entreprise)
   ia_locale.py                 réponse rédigée via une API compatible OpenAI (optionnel)
   serveur.py                   serveur HTTP local (bibliothèque standard)
-  statique/                    interface (HTML, CSS, JavaScript)
+  statique/                    interface (HTML, CSS, JavaScript) ; moteur.js = moteur de la version en ligne
 tests/                         tests (moteur de recherche, connexion IA, certificats)
 docker-compose.ollama.yml      exemple : Ollama dans Docker
 reglement_badminton.spec       fabrication de l'exécutable portable (PyInstaller)
-outils/                        archive de release et LISEZMOI des versions portables
+outils/                        site GitHub Pages, archive de release et LISEZMOI des versions portables
 .github/workflows/release.yml  release automatique Linux / Windows / macOS à chaque push sur main
+.github/workflows/pages.yml    publication de la version en ligne (GitHub Pages)
+reglements/                    copie des règlements actuels (PDF + texte extrait)
 ```
