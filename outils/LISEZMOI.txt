@@ -1,0 +1,36 @@
+RÈGLEMENT DES COMPÉTITIONS DE BADMINTON — version portable {version}
+=====================================================================
+
+Aucune installation : le programme se lance directement.
+
+LANCEMENT
+  Windows : double-cliquez sur ReglementBadminton.exe
+            (si Windows SmartScreen s'affiche : « Informations complémentaires »
+             puis « Exécuter quand même »).
+  macOS   : double-cliquez sur ReglementBadminton. Au premier lancement, macOS
+            peut bloquer ce programme non signé : clic droit > Ouvrir, ou dans
+            le Terminal :  xattr -d com.apple.quarantine ReglementBadminton
+  Linux   : ./ReglementBadminton   (dans un terminal)
+
+Une fenêtre de console s'ouvre, puis l'application s'affiche dans votre
+navigateur. Pour quitter : fermez la console (ou Ctrl+C).
+
+DOSSIER DE DONNÉES
+  Au premier lancement, le programme demande où créer son dossier de données
+  (textes officiels, PDF, réglages). Appuyez sur Entrée pour utiliser le
+  dossier par défaut : « data », à côté du programme.
+  Le choix est mémorisé dans « reglement-badminton.json », à côté du programme.
+  Pour changer d'emplacement :  ReglementBadminton --changer-dossier
+  ou pour un lancement donné :  ReglementBadminton --data CHEMIN
+
+  Les textes officiels sont téléchargés une seule fois depuis le site de la
+  FFBaD ; ensuite tout fonctionne hors ligne. Pour emporter l'application sur
+  une clé USB, copiez le programme et son dossier « data ».
+
+PROXY D'ENTREPRISE (erreur CERTIFICATE_VERIFY_FAILED)
+  Le programme utilise les certificats du système. Si l'erreur persiste :
+      ReglementBadminton --ca chemin/vers/certificat-entreprise.pem
+
+AUTRES OPTIONS :  ReglementBadminton --help
+
+Seul le texte officiel publié par la FFBaD fait foi.

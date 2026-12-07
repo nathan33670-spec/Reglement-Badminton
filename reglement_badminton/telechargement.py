@@ -1,7 +1,7 @@
 """Téléchargement des PDF officiels et extraction de leur texte.
 
-C'est la seule étape qui utilise Internet. Une fois ``donnees/corpus.json``
-créé, l'application fonctionne entièrement hors ligne.
+C'est la seule étape qui utilise Internet. Une fois ``corpus.json`` créé
+dans le dossier de données, l'application fonctionne entièrement hors ligne.
 """
 
 from __future__ import annotations
@@ -14,13 +14,9 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from . import reseau
+from . import chemins, reseau
 from .sources import REGLES_OFFICIELLES, SAISON_PAR_DEFAUT, SOURCES, URL_GDB
 
-RACINE = Path(__file__).resolve().parent.parent
-DOSSIER_DONNEES = RACINE / "donnees"
-DOSSIER_PDF = DOSSIER_DONNEES / "pdf"
-FICHIER_CORPUS = DOSSIER_DONNEES / "corpus.json"
 
 # En-têtes et pieds de page répétés sur chaque page des PDF.
 _ENTETES = [
@@ -98,11 +94,13 @@ def _a_traiter(saison: str) -> list[dict]:
 
 
 def construire_corpus(saison: str = SAISON_PAR_DEFAUT, forcer: bool = False) -> Path:
-    DOSSIER_PDF.mkdir(parents=True, exist_ok=True)
+    dossier_pdf = chemins.dossier_pdf()
+    fichier_corpus = chemins.fichier_corpus()
+    dossier_pdf.mkdir(parents=True, exist_ok=True)
     documents = []
     liste = _a_traiter(saison)
     for i, doc in enumerate(liste, 1):
-        fichier = DOSSIER_PDF / doc["fichier"]
+        fichier = dossier_pdf / doc["fichier"]
         prefixe = f"[{i:2}/{len(liste)}]"
         if forcer or not fichier.exists():
             print(f"{prefixe} Téléchargement : {doc['titre']}", flush=True)
@@ -121,6 +119,6 @@ def construire_corpus(saison: str = SAISON_PAR_DEFAUT, forcer: bool = False) -> 
     if not documents:
         sys.exit("\n⚠ Aucun texte n'a pu être téléchargé : vérifiez la connexion Internet puis relancez.")
     corpus = {"saison": saison, "source": URL_GDB, "documents": documents}
-    FICHIER_CORPUS.write_text(json.dumps(corpus, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"\n{len(documents)} textes enregistrés dans {FICHIER_CORPUS}")
-    return FICHIER_CORPUS
+    fichier_corpus.write_text(json.dumps(corpus, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"\n{len(documents)} textes enregistrés dans {fichier_corpus}")
+    return fichier_corpus

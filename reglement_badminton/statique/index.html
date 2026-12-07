@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Règlement des compétitions de badminton</title>
-  <link rel="stylesheet" href="/statique/style.css">
+  <link rel="stylesheet" href="statique/style.css">
 </head>
 <body>
   <header class="entete">
@@ -24,6 +24,7 @@
 
   <!-- ===================== Onglet 1 : questions ===================== -->
   <main id="questions" class="panneau actif" role="tabpanel">
+    <p id="bandeau-statique" class="bandeau-statique" hidden></p>
     <form id="form-question" class="barre-question">
       <input id="champ-question" type="search" autocomplete="off" autofocus
              placeholder="Ex. : Combien de temps dure l'intervalle à 11 points ?">
@@ -92,11 +93,11 @@
     <div class="page-textes">
       <p id="intro-textes"></p>
       <div id="table-textes"></div>
-      <p class="note">Pour mettre à jour les textes (nouvelle saison) : <code>python telecharger_textes.py --saison AAAA-AAAA --forcer</code>.
+      <p class="note" id="note-textes">Pour mettre à jour les textes (nouvelle saison) : <code>python telecharger_textes.py --saison AAAA-AAAA --forcer</code>.
         Les réponses de l'application sont des aides à la lecture : en cas de doute, seul le texte officiel fait foi.</p>
     </div>
   </main>
 
-  <script src="/statique/app.js"></script>
+  <script src="statique/app.js"></script>
 </body>
 </html>

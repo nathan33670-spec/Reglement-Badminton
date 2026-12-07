@@ -56,13 +56,47 @@ function afficherOnglet(nom) {
 document.querySelectorAll(".onglet").forEach((b) => b.addEventListener("click", () => afficherOnglet(b.dataset.onglet)));
 
 /* =========================================================================
+   Accès aux données : serveur Python (application) ou fichiers statiques
+   (version en ligne GitHub Pages, textes figés, moteur dans moteur.js)
+   ========================================================================= */
+
+const STATIQUE = !!window.MODE_STATIQUE;
+const URL_RELEASES = "https://github.com/nathan33670-spec/Reglement-Badminton/releases/latest";
+let moteurStatique = null;
+
+const api = {
+  async infos() {
+    if (!STATIQUE) return (await fetch("api/infos")).json();
+    const index = await (await fetch("donnees/index.json")).json();
+    moteurStatique = window.creerMoteur(index);
+    return { saison: index.saison, source: index.source, documents: index.documents, date_textes: index.date_textes };
+  },
+  async question(question, docs, nombre) {
+    if (STATIQUE) return moteurStatique.interroger(question, nombre, docs);
+    const url = `api/question?q=${encodeURIComponent(question)}&n=${nombre}` + (docs.length ? `&docs=${encodeURIComponent(docs.join(","))}` : "");
+    return (await fetch(url)).json();
+  },
+  corpus: () => fetch(STATIQUE ? "donnees/corpus.json" : "api/corpus").then((r) => r.json()),
+};
+
+/* =========================================================================
    Démarrage
    ========================================================================= */
 
 async function demarrer() {
-  etat.infos = await (await fetch("/api/infos")).json();
+  etat.infos = await api.infos();
   const { saison, documents } = etat.infos;
-  $("#sous-titre").textContent = `Guide du Badminton FFBaD — saison ${saison} · ${documents.length} textes · 100 % local`;
+  $("#sous-titre").textContent = STATIQUE
+    ? `Guide du Badminton FFBaD — saison ${saison} · ${documents.length} textes · version en ligne (textes du ${new Date(etat.infos.date_textes).toLocaleDateString("fr-FR")})`
+    : `Guide du Badminton FFBaD — saison ${saison} · ${documents.length} textes · 100 % local`;
+  if (STATIQUE) {
+    // Pas de serveur : ni IA, ni mise à jour des textes.
+    $("#zone-ia").hidden = true;
+    $("#bandeau-statique").hidden = false;
+    $("#bandeau-statique").innerHTML = `Version en ligne : les textes sont ceux du <strong>${echapper(new Date(etat.infos.date_textes).toLocaleDateString("fr-FR"))}</strong>
+      et ne se mettent pas à jour. Les recherches se font dans votre navigateur.
+      Pour l'IA et les textes à jour : <a class="lien" href="${URL_RELEASES}" target="_blank" rel="noopener">application portable</a>.`;
+  }
 
   const categories = [...new Set(documents.map((d) => d.categorie))];
   $("#filtre-categorie").innerHTML += categories.map((c) => `<option>${echapper(c)}</option>`).join("");
@@ -86,7 +120,7 @@ async function demarrer() {
 
   remplirTableTextes();
   // Interrogé à part : un serveur d'IA distant lent ne retarde pas l'affichage.
-  fetch("/api/ia/config").then((r) => r.json()).then(appliquerEtatIA);
+  if (!STATIQUE) fetch("api/ia/config").then((r) => r.json()).then(appliquerEtatIA);
 }
 
 /* =========================================================================
@@ -123,8 +157,7 @@ async function poserQuestion() {
   if (!question) return;
   zone.innerHTML = `<p class="attente">Recherche dans le règlement…</p>`;
   const docs = docsDeCategorie();
-  const url = `/api/question?q=${encodeURIComponent(question)}&n=8` + (docs.length ? `&docs=${encodeURIComponent(docs.join(","))}` : "");
-  const r = await (await fetch(url)).json();
+  const r = await api.question(question, docs, 8);
   if (!r.passages || !r.passages.length) {
     zone.innerHTML = `<div class="carte"><p class="vide">Aucun passage pertinent trouvé. Essayez avec d'autres mots (ex. « volant », « forfait », « tenue »).</p></div>`;
     return;
@@ -163,14 +196,14 @@ async function poserQuestion() {
 function pdfLien(docId, page) {
   const d = etat.infos.documents.find((x) => x.id === docId);
   if (!d) return "";
-  const fichier = d.pdf_local ? `/pdf/${encodeURIComponent(d.fichier)}#page=${page}` : d.url;
+  const fichier = d.pdf_local ? `pdf/${encodeURIComponent(d.fichier)}#page=${page}` : d.url;
   return `<a class="lien" href="${echapper(fichier)}" target="_blank" rel="noopener">PDF original</a>`;
 }
 
 async function redigerAvecIA(question, docs) {
   const boite = $("#reponse-ia");
   try {
-    const rep = await fetch("/api/ia", {
+    const rep = await fetch("api/ia", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question, docs, modele: $("#modele-ia").value }),
@@ -209,7 +242,7 @@ $("#bouton-reglages-ia").addEventListener("click", () => {
 $("#fermer-reglages-ia").addEventListener("click", () => ($("#reglages-ia").hidden = true));
 $("#modele-ia").addEventListener("change", () =>
   // Le modèle choisi devient le modèle par défaut.
-  fetch("/api/ia/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ modele: $("#modele-ia").value }) }));
+  fetch("api/ia/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ modele: $("#modele-ia").value }) }));
 
 $("#reglages-ia").addEventListener("submit", async (ev) => {
   ev.preventDefault();
@@ -220,7 +253,7 @@ $("#reglages-ia").addEventListener("submit", async (ev) => {
   if ($("#ia-cle").value) corps.cle = $("#ia-cle").value;
   else if ($("#ia-effacer-cle").checked) corps.cle = "";
   try {
-    const r = await (await fetch("/api/ia/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) })).json();
+    const r = await (await fetch("api/ia/config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) })).json();
     if (r.modeles) appliquerEtatIA(r);
     if (r.erreur) {
       resultat.classList.add("echec");
@@ -263,7 +296,7 @@ async function ouvrirDepuisQuestion(docId, page, passage) {
 let promesseCorpus = null;
 function chargerCorpus() {
   if (!promesseCorpus) {
-    promesseCorpus = fetch("/api/corpus").then((r) => r.json()).then((c) => {
+    promesseCorpus = api.corpus().then((c) => {
       etat.corpus = c;
       for (const d of c.documents) {
         d.pagesPliees = d.pages.map(plier);
@@ -474,6 +507,16 @@ function remplirTableTextes() {
   $("#intro-textes").innerHTML = `L'application contient <strong>${documents.length} textes officiels</strong> de la Fédération Française de Badminton,
     issus du <a class="lien" href="${echapper(source)}" target="_blank" rel="noopener">Guide du Badminton</a> (saison ${echapper(saison)}).
     Ils sont stockés sur votre ordinateur : aucune question n'est envoyée sur Internet.`;
+  if (STATIQUE) {
+    const date = new Date(etat.infos.date_textes).toLocaleDateString("fr-FR");
+    $("#intro-textes").innerHTML = `Cette version en ligne contient <strong>${documents.length} textes officiels</strong> de la Fédération Française de Badminton,
+      issus du <a class="lien" href="${echapper(source)}" target="_blank" rel="noopener">Guide du Badminton</a> (saison ${echapper(saison)}),
+      dans leur version du <strong>${echapper(date)}</strong>. Vos questions sont traitées dans votre navigateur : rien n'est envoyé à un serveur.`;
+    $("#note-textes").innerHTML = `Copie figée des textes : elle ne se met pas à jour automatiquement. Les PDF sont aussi dans le dossier
+      <a class="lien" href="https://github.com/nathan33670-spec/Reglement-Badminton/tree/main/reglements" target="_blank" rel="noopener">reglements/</a> du dépôt.
+      Pour des textes à jour et une réponse rédigée par IA, utilisez l'<a class="lien" href="${URL_RELEASES}" target="_blank" rel="noopener">application portable</a>.
+      Seul le texte officiel publié par la FFBaD fait foi.`;
+  }
   let html = `<table><thead><tr><th>Référence</th><th>Texte</th><th>Pages</th><th>Source</th></tr></thead><tbody>`;
   let categorie = null;
   for (const d of documents) {
