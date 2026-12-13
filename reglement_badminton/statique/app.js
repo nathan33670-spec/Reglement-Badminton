@@ -253,7 +253,7 @@ async function poserQuestion() {
     return;
   }
 
-  let html = "";
+  let html = blocConfiance(r);
   if (avecIA) {
     html += `<div class="carte reponse-ia" id="reponse-ia"><h2>Réponse de l'IA</h2>
       <p class="attente">${$("#recherche-ia").checked ? "Recherche assistée puis rédaction" : "Rédaction"} avec ${echapper(etat.ia.nom)} · ${echapper($("#modele-ia").value)}…</p></div>`;
@@ -286,6 +286,25 @@ async function poserQuestion() {
   $("#questions").scrollTop = 0; // question et réponse visibles ensemble
 
   if (avecIA) redigerAvecIA(question, docs);
+}
+
+/** Indice de confiance de la recherche, mots ajoutés (synonymes) et fautes corrigées. */
+function blocConfiance(r) {
+  const c = r.confiance;
+  if (!c) return "";
+  const classe = { "élevée": "elevee", moyenne: "moyenne", faible: "faible" }[c.niveau];
+  const explication = "Calculé à partir de la part des notions de la question retrouvées dans le meilleur passage " +
+    "(les mots rares comptent davantage) et de la force de la correspondance. Plafonné à 95 % : vérifiez toujours le texte.";
+  let html = `<div class="bandeau-confiance"><span class="confiance ${classe}" title="${echapper(explication)}">
+    Confiance de la recherche : <strong>${c.pourcentage} %</strong> · ${echapper(c.niveau)}</span>
+    <span class="detail-confiance">${c.trouves}/${c.total} notion${c.total > 1 ? "s" : ""} de la question retrouvée${c.trouves > 1 ? "s" : ""}</span>`;
+  if (r.corrections?.length) {
+    html += `<span class="detail-confiance">Corrigé : ${r.corrections.map(([m, p]) => `${echapper(m)} → <em>${p.map(echapper).join(", ")}</em>`).join(" ; ")}</span>`;
+  }
+  if (r.elargissement?.length) {
+    html += `<span class="detail-confiance">Recherche élargie : <em>${r.elargissement.slice(0, 8).map(echapper).join(", ")}</em></span>`;
+  }
+  return html + `</div>`;
 }
 
 function pdfLien(docId, page) {
@@ -326,11 +345,20 @@ async function redigerAvecIA(question, docs) {
     const r = await apiIA.repondre(question, docs, $("#recherche-ia").checked, $("#modele-ia").value);
     if (!boite.isConnected) return; // une autre question a été posée entre-temps
     etat.passagesIA = r.passages;
-    etat.derniere.reponse = r.reponse;
     const secondes = ((performance.now() - debut) / 1000).toFixed(1);
-    boite.innerHTML = `<h2>Réponse de l'IA <span class="meta-ia">${echapper(r.fournisseur || "")} · ${echapper(r.modele || "")} · ${secondes} s</span></h2>
+    // « **Confiance :** 80 % » : extrait de la réponse et affiché à part.
+    let texteIA = r.reponse, confianceIA = "";
+    const ligne = /^[ \t>*_-]*\**\s*Confiance\s*\**\s*:\s*\**\s*(\d{1,3})\s*%[^\n]*$/im.exec(texteIA);
+    if (ligne) {
+      const n = Math.min(100, Number(ligne[1]));
+      const classe = n >= 70 ? "elevee" : n >= 40 ? "moyenne" : "faible";
+      confianceIA = `<span class="confiance ${classe}" title="Estimation donnée par l'IA elle-même : indicative, non calibrée.">Confiance de l'IA : <strong>${n} %</strong></span>`;
+      texteIA = texteIA.replace(ligne[0], "").trim();
+    }
+    etat.derniere.reponse = texteIA;
+    boite.innerHTML = `<h2>Réponse de l'IA ${confianceIA} <span class="meta-ia">${echapper(r.fournisseur || "")} · ${echapper(r.modele || "")} · ${secondes} s</span></h2>
       ${r.avertissement ? `<p class="note-ia">${echapper(r.avertissement)}</p>` : ""}
-      <div class="texte-ia">${rendreReponse(r.reponse, r.passages)}</div>
+      <div class="texte-ia">${rendreReponse(texteIA, r.passages)}</div>
       ${r.mots_cles ? `<p class="note-ia">Recherche assistée : <em>${echapper(r.mots_cles)}</em></p>` : ""}
       <details class="sources-ia"${r.passages.length ? "" : " hidden"}><summary>Sources fournies à l'IA (${r.passages.length})</summary><ol>` +
       r.passages.map((p) => `<li>${lienSource(p.doc_id, p.page, libellePassage(p), p.texte)}</li>`).join("") +
@@ -434,8 +462,8 @@ $("#reglages-ia").addEventListener("submit", async (ev) => {
         : "Connecté, mais aucun modèle de texte disponible avec cette clé.";
     } else {
       resultat.classList.add("succes");
-      resultat.textContent = `Connecté à ${r.nom} : ${r.modeles.length} modèle(s), « ${$("#modele-ia").value} » sélectionné.`;
-      if (!$("#activer-ia").checked) $("#activer-ia").click();
+      resultat.textContent = `Connecté à ${r.nom} : ${r.modeles.length} modèle(s), « ${$("#modele-ia").value} » sélectionné.` +
+        ($("#activer-ia").checked ? "" : " Cochez « Réponse par l'IA » pour l'utiliser.");
     }
   } catch (e) {
     resultat.classList.add("echec");

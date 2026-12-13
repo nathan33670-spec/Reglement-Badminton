@@ -37,78 +37,6 @@ MOTS_VIDES = set(
     uns vers vos votre vous y est-ce quoi combien faut-il peut-on dois-je puis-je ai-je""".split()
 )
 
-# Expansions de vocabulaire (forme normalisée -> mots ajoutés à la requête).
-SYNONYMES = {
-    "ja": "juge arbitre",
-    "jugearbitre": "juge arbitre",
-    "wo": "forfait",
-    "tds": "tete serie",
-    "cdf": "championnat france",
-    "icn": "interclubs",
-    "interclub": "interclubs",
-    "cej": "circuit elite jeunes",
-    "bac": "brassage accession",
-    "dh": "double hommes",
-    "dd": "double dames",
-    "dx": "double mixte",
-    "sh": "simple hommes",
-    "sd": "simple dames",
-    "mixte": "double mixte",
-    "tenue": "tenue vestimentaire",
-    "maillot": "tenue",
-    "short": "tenue",
-    "jupe": "tenue",
-    "plume": "volant",
-    "plumes": "volant",
-    "pause": "intervalle",
-    "repos": "intervalle",
-    "coach": "conseil entraineur",
-    "coaching": "conseil entraineur",
-    "coacher": "conseil entraineur",
-    "entraineur": "conseiller",
-    "telephone": "appareil electronique",
-    "portable": "appareil electronique",
-    "blessure": "blesse medical",
-    "blesse": "blessure medical",
-    "certificat": "medical",
-    "retard": "appel terrain forfait",
-    "absent": "forfait",
-    "absence": "forfait",
-    "jaune": "carton avertissement",
-    "rouge": "carton faute",
-    "noir": "carton disqualification",
-    "carton": "avertissement sanction",
-    "sanction": "penalite",
-    "amende": "penalite",
-    "suspension": "sanction",
-    "surclassement": "surclasse categorie",
-    "surclasser": "surclassement categorie",
-    "age": "categorie",
-    "poussin": "categorie age",
-    "benjamin": "categorie age",
-    "minime": "categorie age",
-    "cadet": "categorie age",
-    "junior": "categorie age",
-    "senior": "categorie age",
-    "veteran": "categorie age",
-    "score": "point set",
-    "points": "point score",
-    "set": "jeu",
-    "manche": "jeu set",
-    "faute": "faute",
-    "serveur": "service",
-    "servir": "service",
-    "let": "let",
-    "classement": "classement cote",
-    "cpph": "classement points",
-    "inscription": "engagement",
-    "inscrire": "engagement",
-    "inscrit": "engagement",
-    "reclamation": "litige",
-    "contestation": "reclamation litige",
-    "arbitre": "officiel",
-}
-
 _SUFFIXES = (
     "issements", "issement", "ements", "ement", "ations", "ation", "itions", "ition", "atrices", "atrice", "ateurs",
     "ateur", "euses", "euse", "eurs", "eur", "ances", "ance", "ences", "ence", "ables", "able", "ibles", "ible",
@@ -139,15 +67,96 @@ def mots(texte: str) -> list[str]:
     return _MOT.findall(sans_accents(texte.lower()).replace("'", " ").replace("-", ""))
 
 
-def jetons(texte: str, etendre: bool = False) -> list[str]:
-    resultat = []
-    for mot in mots(texte):
-        if mot in MOTS_VIDES or (len(mot) < 2 and not mot.isdigit()):
+def utile(mot: str) -> bool:
+    return mot not in MOTS_VIDES and (len(mot) >= 2 or mot.isdigit())
+
+
+def jetons(texte: str) -> list[str]:
+    return [raciner(mot) for mot in mots(texte) if utile(mot)]
+
+
+# ---------------------------------------------------------------------------
+# Synonymes (statique/synonymes.json, commun avec la version en ligne)
+# ---------------------------------------------------------------------------
+
+FICHIER_SYNONYMES = Path(__file__).resolve().parent / "statique" / "synonymes.json"
+
+
+def singulier(mot: str) -> str:
+    """Retire seulement la marque du pluriel : les clés du dictionnaire ne sont pas racinisées, pour éviter
+    les confusions (« porte » ≠ « portable »)."""
+    if len(mot) > 3 and mot[-1] == "x" or len(mot) > 3 and mot[-1] == "s" and mot[-2] != "s":
+        return mot[:-1]
+    return mot
+
+
+def cle_expression(texte: str) -> str:
+    """Forme comparable d'une expression (« bandes sportives » = « bande sportive »)."""
+    return " ".join(singulier(m) for m in mots(texte))
+
+
+def charger_synonymes(*fichiers: Path | None) -> dict:
+    """Compile les dictionnaires : {"table": {clé: {racine ajoutée: poids}}}.
+
+    Un synonyme d'un seul mot pèse 1 ; les mots d'une expression (« bande sportive ») pèsent 0,5 chacun,
+    car isolés ils sont ambigus (« bande » blanche du filet)."""
+    table: dict[str, dict[str, float]] = defaultdict(dict)
+
+    def ajouter(cle: str, texte: str, poids: float | None = None) -> None:
+        racines = jetons(texte)
+        poids = poids if poids is not None else (1.0 if len(racines) == 1 else 0.5)
+        for r in racines:
+            if r not in cle.split():
+                table[cle][r] = max(table[cle].get(r, 0.0), poids)
+
+    for fichier in fichiers:
+        if not fichier or not Path(fichier).is_file():
             continue
-        resultat.append(raciner(mot))
-        if etendre and mot in SYNONYMES:
-            resultat.extend(raciner(m) for m in mots(SYNONYMES[mot]) if m not in MOTS_VIDES)
-    return resultat
+        donnees = json.loads(Path(fichier).read_text(encoding="utf-8"))
+        for groupe in donnees.get("groupes", []):
+            for expression in groupe:
+                for autre in groupe:
+                    if autre != expression:
+                        ajouter(cle_expression(expression), autre)
+        for expression, ajout in donnees.get("associations", {}).items():
+            ajouter(cle_expression(expression), ajout, 1.0)  # mots-clés à chercher : chacun compte
+    compilee = {cle: dict(sorted(ajouts.items())) for cle, ajouts in sorted(table.items()) if cle and ajouts}
+    return {"table": compilee}
+
+
+SYNONYMES = charger_synonymes(FICHIER_SYNONYMES)
+
+
+def formes_des_textes(textes) -> dict[str, str]:
+    """Pour chaque racine, le mot (avec ses accents) le plus fréquent dans les textes : affichage lisible."""
+    compte: Counter = Counter()
+    for texte in textes:
+        for mot in re.findall(r"[^\W\d_]+(?:-[^\W\d_]+)*", texte.lower()):
+            normal = mots(mot)
+            if len(normal) == 1 and utile(normal[0]):
+                compte[(raciner(normal[0]), mot)] += 1
+    formes: dict[str, str] = {}
+    for (racine, mot), _ in sorted(compte.items(), key=lambda e: (-e[1], e[0])):
+        formes.setdefault(racine, mot)
+    return formes
+
+
+def distance(a: str, b: str, limite: int) -> int:
+    """Distance d'édition (insertion, suppression, substitution, inversion de deux lettres), bornée par limite + 1."""
+    if abs(len(a) - len(b)) > limite:
+        return limite + 1
+    avant, ligne = None, list(range(len(b) + 1))
+    for i in range(1, len(a) + 1):
+        nouvelle = [i] + [0] * len(b)
+        for j in range(1, len(b) + 1):
+            cout = 0 if a[i - 1] == b[j - 1] else 1
+            nouvelle[j] = min(ligne[j] + 1, nouvelle[j - 1] + 1, ligne[j - 1] + cout)
+            if avant is not None and i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                nouvelle[j] = min(nouvelle[j], avant[j - 2] + 1)
+        if min(nouvelle) > limite:
+            return limite + 1
+        avant, ligne = ligne, nouvelle
+    return min(ligne[-1], limite + 1)
 
 
 # ---------------------------------------------------------------------------
@@ -238,8 +247,10 @@ class Moteur:
     K1 = 1.4
     B = 0.7
 
-    def __init__(self, corpus: dict):
+    def __init__(self, corpus: dict, synonymes: dict | None = None):
         self.corpus = corpus
+        self.synonymes = synonymes or SYNONYMES
+        self.taille_expressions = max((len(c.split()) for c in self.synonymes["table"]), default=1)
         self.documents = {d["id"]: d for d in corpus["documents"]}
         self.passages: list[Passage] = []
         for document in corpus["documents"]:
@@ -258,10 +269,13 @@ class Moteur:
         for i, p in enumerate(self.passages):
             for t in p.jetons:
                 self.index[t].append(i)
+        # Vocabulaire des textes, pour corriger les fautes de frappe.
+        self.vocabulaire = sorted(t for t in self.idf if len(t) >= 4 and not t.isdigit())
+        self.formes = formes_des_textes(p.texte for p in self.passages)
 
     @classmethod
-    def depuis_fichier(cls, chemin: Path) -> "Moteur":
-        return cls(json.loads(Path(chemin).read_text(encoding="utf-8")))
+    def depuis_fichier(cls, chemin: Path, synonymes: dict | None = None) -> "Moteur":
+        return cls(json.loads(Path(chemin).read_text(encoding="utf-8")), synonymes)
 
     # -- recherche -----------------------------------------------------------
 
@@ -280,26 +294,112 @@ class Moteur:
                 scores[i] += poids_requete * idf * tf * (self.K1 + 1) / norme
         return scores
 
+    def corriger(self, racine: str) -> list[str]:
+        """Mots des textes les plus proches d'un mot inconnu (faute de frappe) : 2 au plus."""
+        limite = 1 if len(racine) < 8 else 2
+        meilleurs, record = [], limite + 1
+        for t in self.vocabulaire:
+            if t[0] != racine[0] or abs(len(t) - len(racine)) > limite:
+                continue
+            d = distance(racine, t, limite)
+            if d < record:
+                meilleurs, record = [t], d
+            elif d == record:
+                meilleurs.append(t)
+        return sorted(meilleurs, key=lambda t: (self.idf[t], t))[:2] if record <= limite else []
+
+    def analyser(self, question: str) -> dict:
+        """Termes pondérés de la requête : mots de la question, synonymes, corrections ; et « concepts » à trouver."""
+        table = self.synonymes["table"]
+        liste = mots(question)
+        racines = [raciner(m) for m in liste]
+        cles = [singulier(m) for m in liste]
+        gardes = [utile(m) for m in liste]
+        couverts = [False] * len(liste)
+        termes: dict[str, float] = {}
+        concepts: list[tuple[set, set]] = []  # (racines de la question, alternatives)
+        corrections: list[list] = []
+
+        def fixer(terme: str, poids: float) -> None:
+            termes[terme] = max(termes.get(terme, 0.0), poids)
+
+        # 1. expressions de plusieurs mots (« bande sportive »), les plus longues d'abord
+        for taille in range(self.taille_expressions, 1, -1):
+            for i in range(len(liste) - taille + 1):
+                ajouts = table.get(" ".join(cles[i:i + taille]))
+                if ajouts is None:
+                    continue
+                propres = {racines[j] for j in range(i, i + taille) if gardes[j]}
+                concepts.append((propres, {t for t, w in ajouts.items() if w >= 1}))
+                for j in range(i, i + taille):
+                    couverts[j] = True
+                for t, w in ajouts.items():
+                    fixer(t, w)
+        # 2. mots isolés
+        compte = Counter(r for r, g, c in zip(racines, gardes, couverts) if g and not c)
+        for r, k, g, c in zip(racines, cles, gardes, couverts):
+            if not g:
+                continue
+            fixer(r, 2.0 + 0.5 * (compte[r] - 1) if not c else 1.0)
+            ajouts = table.get(k, {})
+            for t, w in ajouts.items():
+                fixer(t, w)
+            alternatives = [t for t, w in ajouts.items() if w >= 1]
+            if not c and r not in self.idf and k not in table and len(r) >= 5 and not r.isdigit():
+                proches = self.corriger(r)
+                if proches:
+                    corrections.append([r, proches])
+                for t in proches:
+                    fixer(t, 1.5)
+                alternatives += proches
+            if not c:
+                concepts.append(({r}, set(alternatives)))
+        return {"termes": termes, "concepts": concepts, "corrections": corrections}
+
+    def _confiance(self, i: int, brut: float, analyse: dict) -> dict:
+        """Indice de confiance de la recherche (0-95 %) : part des notions de la question retrouvées dans le meilleur
+        passage (pondérée par la rareté des mots) et force de la correspondance."""
+        if not analyse["concepts"]:
+            return {"pourcentage": 0, "niveau": "faible", "trouves": 0, "total": 0}
+        jetons_p = self.passages[i].jetons
+        idf_moyen = sum(self.idf.values()) / max(len(self.idf), 1)
+        total = obtenu = ideal = 0.0
+        trouves = 0
+        for propres, alternatives in analyse["concepts"]:
+            poids = max([self.idf[t] for t in propres | alternatives if t in self.idf] or [idf_moyen])
+            total += poids
+            if propres & jetons_p.keys():
+                obtenu += poids
+                trouves += 1
+            elif alternatives & jetons_p.keys():
+                obtenu += 0.85 * poids
+                trouves += 1
+            ideal += max([analyse["termes"].get(t, 0) * self.idf[t] for t in propres | alternatives if t in self.idf] or [0])
+        couverture = obtenu / total
+        force = min(1.0, brut / ideal) if ideal else 0.0
+        pourcentage = math.floor(95 * couverture * (0.55 + 0.45 * force) + 0.5)
+        niveau = "élevée" if pourcentage >= 70 else "moyenne" if pourcentage >= 40 else "faible"
+        return {"pourcentage": pourcentage, "niveau": niveau, "trouves": trouves, "total": len(analyse["concepts"])}
+
     def interroger(self, question: str, nombre: int = 6, documents: set[str] | None = None) -> dict:
-        originaux = jetons(question)
-        etendus = jetons(question, etendre=True)
-        # Les mots de la question pèsent plus que les synonymes ajoutés.
-        termes = Counter({t: 1.0 for t in etendus})
-        for t in originaux:
-            termes[t] = 1.0 + 0.5 * (originaux.count(t) - 1) + 1.0
+        analyse = self.analyser(question)
+        termes = analyse["termes"]
         # Bonus si la question cite un numéro d'article ou de règle (ex. « 9.1.2 »).
         numeros = re.findall(r"\b\d+(?:\.\d+)+\b", question)
-        scores = self._scores(termes, documents)
-        for i, s in list(scores.items()):
+        bruts = self._scores(termes, documents)
+        scores = {}
+        for i, s in bruts.items():
             p = self.passages[i]
-            couverture = len({t for t in originaux if t in p.jetons}) / max(len(set(originaux)), 1)
-            bonus = 1 + 0.6 * couverture
+            trouves = sum(1 for propres, autres in analyse["concepts"] if (propres | autres) & p.jetons.keys())
+            bonus = 1 + 0.6 * trouves / max(len(analyse["concepts"]), 1)
             if any(re.search(r"(^|\s)" + re.escape(n) + r"\.?\s", p.texte) for n in numeros):
                 bonus *= 1.8
             scores[i] = s * bonus
         meilleurs = sorted(scores, key=scores.get, reverse=True)[:nombre]
         if not meilleurs:
-            return {"question": question, "reponse_courte": [], "passages": [], "termes": []}
+            return {"question": question, "reponse_courte": [], "passages": [], "termes": [], "elargissement": [],
+                    "corrections": [],
+                    "confiance": {"pourcentage": 0, "niveau": "faible", "trouves": 0, "total": len(analyse["concepts"])}}
         maximum = scores[meilleurs[0]]
         resultats = []
         for i in meilleurs:
@@ -315,11 +415,21 @@ class Moteur:
                     "pertinence": round(100 * scores[i] / maximum),
                 }
             )
+        # Mots ajoutés par les synonymes ou les corrections, présents dans les passages trouvés.
+        originaux = {r for propres, _ in analyse["concepts"] for r in propres}
+        presents = set().union(*(self.passages[i].jetons.keys() for i in meilleurs))
+        formes = self.formes
+        elargissement = sorted({formes.get(t, t) for t, w in termes.items() if w >= 1 and t not in originaux and t in presents})
+        corrections = [[mot, [formes.get(t, t) for t in proches]] for mot, proches in analyse["corrections"]]
         return {
             "question": question,
             "reponse_courte": self._phrases_cles(meilleurs[:3], termes),
             "passages": resultats,
-            "termes": sorted({m for m in mots(question) if m not in MOTS_VIDES and len(m) > 2}),
+            "termes": sorted({m for m in mots(question) if utile(m) and len(m) > 2}
+                             | {partie for e in elargissement for partie in e.split("-") if len(partie) > 2}),
+            "elargissement": elargissement,
+            "corrections": corrections,
+            "confiance": self._confiance(meilleurs[0], bruts[meilleurs[0]], analyse),
         }
 
     def _phrases_cles(self, indices: list[int], termes: Counter, maximum: int = 3) -> list[dict]:

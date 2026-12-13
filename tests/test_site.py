@@ -29,6 +29,13 @@ QUESTIONS = [
     "surclassement des poussins en interclubs",
     "TDS et tirage au sort",
     "zzzz",
+    "bandana",
+    "Un joueur porte des bandes sportives et un serre-tête",
+    "volnat qui touche le plafond",
+    "intervale à 11 points",
+    "le joueur insulte l'arbitre",
+    "joueur avec un portable",
+    "combien",
 ]
 
 SCRIPT_NODE = """
@@ -47,6 +54,9 @@ def resume(resultat):
         "passages": [(p["doc_id"], p["page"], p["texte"]) for p in resultat["passages"]],
         "phrases": [p["texte"] for p in resultat["reponse_courte"]],
         "termes": resultat["termes"],
+        "elargissement": resultat["elargissement"],
+        "corrections": resultat["corrections"],
+        "confiance": resultat["confiance"],
     }
 
 

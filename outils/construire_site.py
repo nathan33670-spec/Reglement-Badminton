@@ -54,12 +54,13 @@ def construire_index(corpus: dict) -> dict:
         # Paramètres du moteur, pour que la question soit traitée comme en Python.
         "parametres": {
             "mots_vides": sorted(moteur.MOTS_VIDES),
-            "synonymes": moteur.SYNONYMES,
+            "synonymes": m.synonymes["table"],
             "suffixes": list(moteur._SUFFIXES),
             "k1": moteur.Moteur.K1,
             "b": moteur.Moteur.B,
         },
         "idf": {t: round(v, 6) for t, v in m.idf.items()},
+        "formes": m.formes,
         "longueur_moyenne": m.longueur_moyenne,
         "passages": [
             {

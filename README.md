@@ -5,10 +5,16 @@ Application pour **trouver en direct, pendant une compétition**, la règle appl
 ses références. Elle existe en **version en ligne** (rien à installer, utilisable hors ligne une fois ouverte) et en
 **application portable** (textes toujours à jour).
 
-- **Onglet « Question en direct »** : décrivez la situation en français. Le moteur trouve les passages pertinents
-  (article, numéro de règle, page) et les phrases clés, avec des liens vers le texte complet et le PDF officiel.
-  - **Réponse par l'IA** (facultatif) : une IA rédige une réponse courte au format *Réponse / Références / À vérifier*,
-    **uniquement à partir des extraits trouvés** ; chaque renvoi `[n]` est cliquable et ouvre le passage cité.
+- **Onglet « Question en direct »** : décrivez la situation en français. Par défaut, c'est un **moteur de
+  recherche** (sans IA, sans réseau) : il trouve les passages pertinents (article, numéro de règle, page) et les
+  phrases clés, avec des liens vers le texte complet et le PDF officiel.
+  - **Indice de confiance** (ex. « 82 % · élevée ») : part des notions de la question retrouvées dans le meilleur
+    passage (les mots rares comptent davantage) et force de la correspondance ; plafonné à 95 %.
+  - **Synonymes et fautes de frappe** : « bandana », « serre-tête » ou « bande sportive » trouvent le *bandeau
+    sportif* du règlement, « volnat » est corrigé en *volant* (voir [Synonymes](#synonymes)).
+  - **Réponse par l'IA** (facultatif, à cocher) : une IA rédige une réponse courte au format *Réponse / Références /
+    À vérifier / Confiance*, **uniquement à partir des extraits trouvés** ; chaque renvoi `[n]` est cliquable et ouvre
+    le passage cité. Le pourcentage de confiance de l'IA est sa propre estimation : indicatif.
   - **Recherche assistée** (facultatif) : l'IA reformule d'abord la question avec le vocabulaire des règlements
     (ex. « joueur pas là » → *retard appel forfait*), ce qui trouve de meilleurs passages.
   - **Situations fréquentes** en un clic, **dernières questions** mémorisées, touche <kbd>/</kbd> pour revenir à
@@ -170,6 +176,23 @@ le suffixe `/v1` est ajouté s'il manque. Le modèle choisi dans la liste devien
 > jamais renvoyées à l'interface ; dans la version en ligne, elles restent dans le stockage local du navigateur.
 > Sur un ordinateur partagé, cochez « effacer la clé enregistrée » après usage. Pour un Ollama exposé sur le réseau,
 > préférez un réseau de confiance : Ollama n'a pas d'authentification.
+
+## Synonymes
+
+Le moteur utilise un dictionnaire de synonymes du badminton et de l'arbitrage :
+[`reglement_badminton/statique/synonymes.json`](reglement_badminton/statique/synonymes.json), commun à
+l'application et à la version en ligne.
+
+- **`groupes`** : expressions équivalentes, dans les deux sens (`["bandeau", "bandana", "bande sportive", "serre-tête"]`) ;
+- **`associations`** : une expression ajoute des mots-clés, dans un seul sens (`"retard": "appel terrain forfait"`).
+
+Majuscules, accents, pluriels et tirets sont ignorés ; une expression de plusieurs mots n'est reconnue que si ses mots
+se suivent (« bande sportive » ne mélange pas avec la « bande blanche » du filet). Les synonymes pèsent moins que les
+mots de la question. Un mot absent des textes est rapproché du mot le plus proche (faute de frappe).
+
+**Ajouter vos synonymes** : dans l'application portable, créez `synonymes.json` (même format) dans le dossier de
+données ; il s'ajoute au dictionnaire au lancement. Pour en faire profiter tout le monde, proposez-les avec
+« 💡 Suggérer une amélioration ».
 
 ## Textes inclus (Guide du Badminton FFBaD, saison 2026-2027)
 

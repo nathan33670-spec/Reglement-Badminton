@@ -15,7 +15,7 @@ from pathlib import Path
 
 from .ia import ConfigIA, modele_prefere
 from .version import VERSION
-from .moteur import Moteur
+from .moteur import FICHIER_SYNONYMES, Moteur, charger_synonymes
 from . import chemins
 
 DOSSIER_STATIQUE = Path(__file__).resolve().parent / "statique"
@@ -27,7 +27,9 @@ class Application:
         self.fichier_corpus = fichier_corpus
         self.ia = config_ia or ConfigIA()
         self.corpus_brut = fichier_corpus.read_bytes()
-        self.moteur = Moteur.depuis_fichier(fichier_corpus)
+        # Synonymes : dictionnaire fourni + synonymes.json facultatif du dossier de données.
+        self.fichier_synonymes = fichier_corpus.parent / "synonymes.json"
+        self.moteur = Moteur.depuis_fichier(fichier_corpus, charger_synonymes(FICHIER_SYNONYMES, self.fichier_synonymes))
 
     def infos(self) -> dict:
         corpus = self.moteur.corpus

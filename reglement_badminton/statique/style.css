@@ -101,6 +101,12 @@ mark.actif { background: var(--surlignage-actif); outline: 2px solid var(--surli
 .sources-ia { font-size: .85rem; margin-top: 8px; }
 .sources-ia summary { cursor: pointer; color: var(--discret); }
 .sources-ia ol { margin: 6px 0 0; padding-left: 24px; line-height: 1.6; }
+.bandeau-confiance { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 0 0 12px; font-size: .85rem; color: var(--discret); }
+.confiance { border-radius: 999px; padding: 3px 10px; font-size: .85rem; font-weight: normal; cursor: help; white-space: nowrap; }
+.confiance.elevee { background: #e3f4e8; color: #1e6b3a; }
+.confiance.moyenne { background: #fff3d6; color: #8a5a00; }
+.confiance.faible { background: #fde7e5; color: #a12a1f; }
+.reponse-ia h2 .confiance { font-size: .78rem; }
 .titre-passages { font-size: 1rem; margin: 18px 0 8px; }
 .source { font-size: .8rem; color: var(--discret); }
 .source a, .lien { color: var(--accent); cursor: pointer; text-decoration: none; }
