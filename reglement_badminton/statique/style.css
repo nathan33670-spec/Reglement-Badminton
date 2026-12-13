@@ -27,6 +27,8 @@ button, input, select { font: inherit; }
   flex-shrink: 0;
 }
 .marque { display: flex; gap: 12px; align-items: center; }
+.marque > div { flex: 1; min-width: 0; }
+.bouton.suggestion { white-space: nowrap; flex-shrink: 0; }
 .logo { font-size: 30px; }
 h1 { font-size: 1.25rem; margin: 0; }
 .sous-titre { margin: 2px 0 0; color: var(--discret); font-size: .85rem; }
@@ -66,7 +68,7 @@ mark.actif { background: var(--surlignage-actif); outline: 2px solid var(--surli
   padding: 5px 12px; font-size: .85rem; cursor: pointer; color: var(--discret);
 }
 .exemples button:hover { color: var(--accent); border-color: var(--accent); }
-.zone-ia { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; font-size: .9rem; color: var(--discret); }
+.zone-ia { display: flex; row-gap: 6px; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; font-size: .9rem; color: var(--discret); }
 .zone-ia select { padding: 5px 8px; max-width: 220px; }
 .etat-ia { color: var(--discret); font-size: .85rem; flex: 1; }
 .etat-ia.ok { color: #2e7d4f; }
@@ -88,7 +90,18 @@ mark.actif { background: var(--surlignage-actif); outline: 2px solid var(--surli
 .reponse-courte { border-left: 4px solid var(--accent); background: var(--accent-clair); }
 .reponse-courte ul { margin: 0; padding-left: 18px; }
 .reponse-courte li { margin-bottom: 8px; line-height: 1.5; }
-.reponse-ia { border-left: 4px solid #2e9d5b; white-space: pre-wrap; line-height: 1.55; }
+.reponse-ia { border-left: 4px solid #2e9d5b; line-height: 1.55; }
+.reponse-ia h2 { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.meta-ia { font-weight: normal; font-size: .78rem; color: var(--discret); }
+.texte-ia { font-size: 1.02rem; }
+.texte-ia p { margin: 0 0 8px; }
+.texte-ia ul { margin: 0 0 8px; padding-left: 20px; }
+.renvoi { font-weight: 600; font-size: .85em; padding: 0 1px; }
+.note-ia { font-size: .8rem; color: var(--discret); margin: 6px 0 0; }
+.sources-ia { font-size: .85rem; margin-top: 8px; }
+.sources-ia summary { cursor: pointer; color: var(--discret); }
+.sources-ia ol { margin: 6px 0 0; padding-left: 24px; line-height: 1.6; }
+.titre-passages { font-size: 1rem; margin: 18px 0 8px; }
 .source { font-size: .8rem; color: var(--discret); }
 .source a, .lien { color: var(--accent); cursor: pointer; text-decoration: none; }
 .source a:hover, .lien:hover { text-decoration: underline; }
@@ -152,6 +165,25 @@ tr.groupe td { background: var(--accent-clair); font-weight: 700; color: var(--a
 .note { color: var(--discret); font-size: .85rem; margin-top: 16px; }
 code { background: var(--fond); padding: 1px 5px; border-radius: 4px; }
 
+/* ---------- raccourcis (situations fréquentes, historique) ---------- */
+.raccourcis { margin-top: 8px; }
+.raccourcis h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--discret); margin: 14px 0 0; display: flex; gap: 10px; align-items: baseline; }
+.raccourcis .exemples { margin: 8px 0; }
+.lien-bouton { border: none; background: none; color: var(--accent); cursor: pointer; padding: 0; font-size: .8rem; text-transform: none; letter-spacing: 0; }
+.astuce { font-size: .78rem; color: var(--discret); }
+kbd { border: 1px solid var(--bordure); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-size: .8em; background: var(--carte); }
+
+/* ---------- dialogue de suggestion ---------- */
+.dialogue { border: none; border-radius: var(--rayon); padding: 20px 22px; width: min(560px, calc(100vw - 24px)); box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+.dialogue::backdrop { background: rgba(20, 30, 50, .45); }
+.dialogue form { display: grid; gap: 10px; }
+.dialogue h2 { margin: 0; font-size: 1.1rem; }
+.dialogue label { display: grid; gap: 4px; font-size: .9rem; font-weight: 600; }
+.dialogue label.case { display: inline-flex; font-weight: normal; white-space: normal; }
+.dialogue input[type=text], .dialogue textarea, .dialogue select { border: 1px solid var(--bordure); border-radius: 8px; padding: 9px 12px; font: inherit; font-weight: normal; }
+.dialogue .aide { margin: 0; font-size: .85rem; color: var(--discret); line-height: 1.5; }
+.piege { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
 @media (max-width: 900px) {
   #reglement { flex-direction: column; overflow-y: auto; }
   .liste-docs { width: auto; max-height: 260px; }
@@ -164,4 +196,23 @@ code { background: var(--fond); padding: 1px 5px; border-radius: 4px; }
 .bandeau-statique {
   background: #fff8e1; border: 1px solid #f3d27a; border-radius: var(--rayon);
   padding: 10px 14px; margin: 0 0 14px; font-size: .88rem; line-height: 1.5;
+}
+
+/* ---------- téléphone (au bord du terrain) ---------- */
+@media (max-width: 640px) {
+  .entete { padding: 8px 12px 0; }
+  .logo { font-size: 24px; }
+  h1 { font-size: 1.05rem; }
+  .sous-titre { font-size: .75rem; }
+  .bouton.suggestion span { display: none; }
+  .onglets { overflow-x: auto; }
+  .onglet { padding: 8px 10px; font-size: .9rem; white-space: nowrap; }
+  .panneau { padding: 12px; }
+  .barre-question { flex-wrap: wrap; }
+  .barre-question input { flex-basis: 100%; font-size: 1rem; }
+  .barre-question select { flex: 1; min-width: 0; }
+  .zone-ia { gap: 8px 12px; }
+  .etat-ia { flex-basis: 100%; order: 5; }
+  .carte { padding: 12px 14px; }
+  .passage .actions { flex-wrap: wrap; gap: 6px 14px; }
 }

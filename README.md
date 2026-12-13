@@ -1,24 +1,41 @@
-# Règlement des compétitions de badminton — assistant 100 % local
+# Assistant juge-arbitre — règlements des compétitions de badminton (FFBaD)
 
-Petite application Python pour **poser des questions** sur le règlement des compétitions de badminton (FFBaD)
-et **consulter le texte brut** des règlements, avec une recherche plein texte.
+Application pour **trouver en direct, pendant une compétition**, la règle applicable à une situation
+(retard à l'appel, blessure, conseiller, cartons, let, tenue, forfait…) dans les règlements officiels FFBaD, avec
+ses références. Elle existe en **version en ligne** (rien à installer, utilisable hors ligne une fois ouverte) et en
+**application portable** (textes toujours à jour).
 
-- **Onglet « Poser une question »** : vous posez une question en français. Le moteur cherche les passages les plus
-  pertinents (articles, numéros de règle, page) et affiche les phrases clés, avec des liens vers le texte complet
-  et vers le PDF officiel.
-- **Onglet « Consulter le règlement »** : liste de tous les textes, lecture du texte intégral, recherche dans tous
-  les textes ou dans le texte ouvert (sans tenir compte des accents ni des majuscules, option « mot entier »),
-  navigation d'une occurrence à l'autre (▲ ▼ ou Entrée / Maj+Entrée).
+- **Onglet « Question en direct »** : décrivez la situation en français. Le moteur trouve les passages pertinents
+  (article, numéro de règle, page) et les phrases clés, avec des liens vers le texte complet et le PDF officiel.
+  - **Réponse par l'IA** (facultatif) : une IA rédige une réponse courte au format *Réponse / Références / À vérifier*,
+    **uniquement à partir des extraits trouvés** ; chaque renvoi `[n]` est cliquable et ouvre le passage cité.
+  - **Recherche assistée** (facultatif) : l'IA reformule d'abord la question avec le vocabulaire des règlements
+    (ex. « joueur pas là » → *retard appel forfait*), ce qui trouve de meilleurs passages.
+  - **Situations fréquentes** en un clic, **dernières questions** mémorisées, touche <kbd>/</kbd> pour revenir à
+    la question ; interface adaptée au téléphone.
+- **Onglet « Consulter le règlement »** : lecture du texte intégral, recherche dans tous les textes ou dans le texte
+  ouvert (sans tenir compte des accents ni des majuscules, option « mot entier »), navigation d'une occurrence à
+  l'autre (▲ ▼ ou Entrée / Maj+Entrée).
 - **Onglet « Textes inclus »** : la liste des textes, avec un lien vers la source officielle.
+- **💡 Suggérer une amélioration** : un formulaire qui crée un ticket (issue) sur GitHub — anonyme, sans compte,
+  si le [relais de suggestions](relais-suggestions/LISEZMOI.md) est déployé.
+
+> Aide à la décision : la réponse ne remplace ni le texte officiel ni le règlement particulier de la compétition.
 
 ## Version en ligne (GitHub Pages)
 
 **https://nathan33670-spec.github.io/Reglement-Badminton/** : la même interface (questions, consultation, recherche),
-sans rien installer. Tout se passe dans le navigateur : aucune question n'est envoyée à un serveur.
+sans rien installer, sur ordinateur, tablette ou téléphone. La recherche se fait dans le navigateur.
+
+- **Installable et hors ligne** : une fois la page ouverte, elle fonctionne sans réseau (gymnase sans 4G) ;
+  « Installer l'application » / « Ajouter à l'écran d'accueil » la place comme une application.
+- **IA directement depuis le navigateur** : ⚙ Réglages IA › *Google Gemini* (clé gratuite sur
+  [Google AI Studio](https://aistudio.google.com/apikey)), *Mistral AI*, *OpenAI* ou un serveur compatible OpenAI.
+  La clé reste **dans ce navigateur** (stockage local) et n'est envoyée qu'au fournisseur choisi. Un Ollama local
+  est aussi utilisable s'il autorise le site : `OLLAMA_ORIGINS=https://nathan33670-spec.github.io ollama serve`.
 
 - Les textes sont la copie du dossier [`reglements/`](reglements/) du dépôt : ils **ne se mettent pas à jour**
   automatiquement (la date de la copie est affichée en haut de la page).
-- Pas de réponse rédigée par IA dans cette version (elle demanderait un serveur).
 - Le site est republié à chaque push sur `main` (workflow `.github/workflows/pages.yml`). Pour le construire
   localement : `python outils/construire_site.py` (résultat dans `site/`).
 - Activation, une seule fois : *Settings › Pages › Build and deployment › Source : GitHub Actions*.
@@ -53,15 +70,17 @@ Téléchargez l'archive de votre système dans les
   version `<VERSION>.<numéro de build>`). Pour fabriquer l'exécutable soi-même :
   `pip install -r requirements.txt pyinstaller && pyinstaller reglement_badminton.spec`.
 
-## 100 % local
+## Confidentialité
 
 - L'interface est une page web servie par un petit serveur Python qui n'écoute **que sur votre ordinateur** (127.0.0.1).
-- Aucune question n'est envoyée sur Internet : la recherche (algorithme BM25 avec normalisation du français et
-  synonymes du badminton) tourne en local.
+- Sans IA en ligne, aucune question n'est envoyée sur Internet : la recherche (algorithme BM25 avec normalisation
+  du français et synonymes du badminton) tourne en local.
 - Internet n'est utilisé **qu'une fois**, au premier lancement, pour télécharger les PDF officiels depuis le site de
   la FFBaD. Ensuite l'application fonctionne hors ligne.
-- **Option IA** : un modèle de langage peut rédiger une réponse à partir des extraits trouvés, en citant ses sources.
-  Sans serveur d'IA, l'application fonctionne normalement. Voir [Réponse rédigée par une IA](#réponse-rédigée-par-une-ia-optionnel).
+- **Option IA** : un modèle de langage (local avec Ollama, ou en ligne : Gemini, Mistral, OpenAI…) peut rédiger une
+  réponse à partir des extraits trouvés, en citant ses sources. Avec une IA en ligne, la question et les extraits
+  sont envoyés à ce fournisseur : n'y mettez pas de données personnelles (noms de joueurs, licences).
+  Sans IA, l'application fonctionne normalement. Voir [Réponse rédigée par une IA](#réponse-rédigée-par-une-ia-optionnel).
 
 ## Installation et lancement
 
@@ -80,6 +99,7 @@ autre dossier. Options :
 python app.py --port 9000 --sans-navigateur
 python app.py --data ~/BadmintonDonnees                    # dossier de données choisi (mémorisé)
 python app.py --ia-url http://192.168.1.20:11434/v1         # IA dans un Docker distant
+python app.py --ia-fournisseur gemini --ia-cle VOTRE_CLE     # IA Google Gemini
 python telecharger_textes.py --saison 2027-2028 --forcer   # mettre à jour les textes
 python -m unittest discover -s tests                       # tests
 ```
@@ -106,11 +126,21 @@ est pris en compte automatiquement.
 
 ## Réponse rédigée par une IA (optionnel)
 
-L'application utilise l'**API compatible OpenAI** (`/v1/models`, `/v1/chat/completions`). Elle fonctionne donc avec :
+Tous les fournisseurs sont appelés par l'**API compatible OpenAI** (`/models`, `/chat/completions`). Bouton
+**⚙ Réglages IA** › choisissez le fournisseur › clé ou adresse › « Enregistrer et tester ». Chaque fournisseur
+garde ses propres réglages : on peut passer de l'un à l'autre sans tout ressaisir.
 
-- **Ollama sur cet ordinateur** (réglage par défaut : `http://127.0.0.1:11434/v1`) ;
-- **Ollama dans un conteneur Docker**, sur cet ordinateur ou sur une autre machine du réseau ;
-- tout autre serveur compatible OpenAI (LM Studio, vLLM, LocalAI…), avec une clé d'API si besoin.
+| Fournisseur | Clé | Remarques |
+|---|---|---|
+| **Ollama / IA locale** | non | sur cet ordinateur, dans Docker ou sur une machine du réseau ; rien ne sort du réseau |
+| **Google Gemini** | [gratuite](https://aistudio.google.com/apikey) | modèle conseillé : `gemini-2.5-flash` (choisi automatiquement). Avec une clé gratuite, Google peut utiliser les contenus envoyés |
+| **Mistral AI** | [oui](https://console.mistral.ai/api-keys) | entreprise française, offre gratuite |
+| **OpenAI** | [payante](https://platform.openai.com/api-keys) | distincte de l'abonnement ChatGPT |
+| **Autre** | selon serveur | LM Studio, vLLM, LocalAI, OpenRouter… (adresse en `/v1`) |
+
+La liste des fournisseurs et les consignes données à l'IA sont dans
+[`reglement_badminton/statique/ia_config.json`](reglement_badminton/statique/ia_config.json), commun à
+l'application et à la version en ligne.
 
 ### Ollama dans Docker
 
@@ -122,23 +152,24 @@ docker compose -f docker-compose.ollama.yml exec ollama ollama pull mistral
 (ou : `docker run -d --name ollama -p 11434:11434 -v ollama:/root/.ollama ollama/ollama`,
 puis `docker exec ollama ollama pull mistral`)
 
-### Régler l'adresse du serveur
+### Réglages dans l'application portable
 
 Au choix, du plus prioritaire au moins prioritaire :
 
-1. **En ligne de commande** : `python app.py --ia-url http://192.168.1.20:11434/v1 --ia-modele mistral`
-   (et `--ia-cle …` si le serveur demande une clé) ;
-2. **Dans l'application** : bouton **⚙ Réglages IA** → adresse, clé éventuelle → « Enregistrer et tester ».
-   Le réglage est conservé dans `config_ia.json` (non versionné) ;
-3. **Variables d'environnement** : `REGLEMENT_IA_URL`, `REGLEMENT_IA_CLE`, `REGLEMENT_IA_MODELE`.
+1. **En ligne de commande** : `python app.py --ia-fournisseur gemini --ia-cle VOTRE_CLE`, ou
+   `python app.py --ia-url http://192.168.1.20:11434/v1 --ia-modele mistral` (Ollama distant) ;
+2. **Dans l'application** : bouton **⚙ Réglages IA**. Les réglages sont conservés dans `config_ia.json`
+   (dossier de données, non versionné) ;
+3. **Variables d'environnement** : `REGLEMENT_IA_FOURNISSEUR` ; `GEMINI_API_KEY` (ou `GOOGLE_API_KEY`) pour Gemini ;
+   `REGLEMENT_IA_URL`, `REGLEMENT_IA_CLE`, `REGLEMENT_IA_MODELE` pour Ollama / IA locale.
 
-L'adresse peut s'écrire `192.168.1.20:11434`, `http://serveur-docker:11434` ou avec `/v1` : le suffixe `/v1`
-est ajouté s'il manque. Le modèle choisi dans la liste devient le modèle par défaut.
+L'adresse d'un serveur local peut s'écrire `192.168.1.20:11434`, `http://serveur-docker:11434` ou avec `/v1` :
+le suffixe `/v1` est ajouté s'il manque. Le modèle choisi dans la liste devient le modèle par défaut.
 
-> Avec un serveur d'IA sur une autre machine, la question et les extraits du règlement sont envoyés à ce serveur
-> (et à lui seul). La clé d'API éventuelle est enregistrée en clair dans `config_ia.json` et n'est jamais renvoyée
-> à l'interface. Pour un Ollama exposé sur le réseau, préférez un réseau de confiance : Ollama n'a pas
-> d'authentification.
+> **Clés d'API** : dans l'application portable, elles sont enregistrées en clair dans `config_ia.json` et ne sont
+> jamais renvoyées à l'interface ; dans la version en ligne, elles restent dans le stockage local du navigateur.
+> Sur un ordinateur partagé, cochez « effacer la clé enregistrée » après usage. Pour un Ollama exposé sur le réseau,
+> préférez un réseau de confiance : Ollama n'a pas d'authentification.
 
 ## Textes inclus (Guide du Badminton FFBaD, saison 2026-2027)
 
@@ -240,10 +271,12 @@ reglement_badminton/
   moteur.py                    découpage en articles + moteur de recherche BM25
   chemins.py                   emplacement du dossier de données (choisi, mémorisé)
   reseau.py                    accès HTTPS (certificats du système, proxy d'entreprise)
-  ia_locale.py                 réponse rédigée via une API compatible OpenAI (optionnel)
+  ia.py                        IA via l'API compatible OpenAI (Ollama, Gemini, Mistral, OpenAI…)
   serveur.py                   serveur HTTP local (bibliothèque standard)
-  statique/                    interface (HTML, CSS, JavaScript) ; moteur.js = moteur de la version en ligne
-tests/                         tests (moteur de recherche, connexion IA, certificats)
+  statique/                    interface (HTML, CSS, JavaScript) ; ia_config.json = fournisseurs et consignes ;
+                               moteur.js et ia.js = moteur et IA de la version en ligne ; pwa/ = hors ligne
+tests/                         tests (moteur de recherche, connexion IA, certificats, site, relais)
+relais-suggestions/            relais des suggestions anonymes (Cloudflare Worker)
 docker-compose.ollama.yml      exemple : Ollama dans Docker
 reglement_badminton.spec       fabrication de l'exécutable portable (PyInstaller)
 outils/                        site GitHub Pages, archive de release et LISEZMOI des versions portables

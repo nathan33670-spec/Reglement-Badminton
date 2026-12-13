@@ -3,7 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Règlement des compétitions de badminton</title>
+  <title>Assistant juge-arbitre — règlements badminton</title>
+  <meta name="theme-color" content="#0b5cad">
+  <meta name="description" content="Réponses rapides et sourcées sur les règlements FFBaD pour les juges-arbitres, pendant la compétition.">
+  <link rel="icon" type="image/png" href="statique/icones/icone-192.png">
   <link rel="stylesheet" href="statique/style.css">
 </head>
 <body>
@@ -11,12 +14,13 @@
     <div class="marque">
       <span class="logo" aria-hidden="true">🏸</span>
       <div>
-        <h1>Règlement des compétitions de badminton</h1>
-        <p class="sous-titre" id="sous-titre">Textes officiels FFBaD · chargement…</p>
+        <h1>Assistant juge-arbitre</h1>
+        <p class="sous-titre" id="sous-titre">Règlements des compétitions FFBaD · chargement…</p>
       </div>
+      <button type="button" id="bouton-suggestion" class="bouton suggestion" title="Proposer une amélioration ou signaler une erreur">💡 <span>Suggérer une amélioration</span></button>
     </div>
     <nav class="onglets" role="tablist">
-      <button role="tab" class="onglet actif" data-onglet="questions" aria-selected="true">Poser une question</button>
+      <button role="tab" class="onglet actif" data-onglet="questions" aria-selected="true">Question en direct</button>
       <button role="tab" class="onglet" data-onglet="reglement" aria-selected="false">Consulter le règlement</button>
       <button role="tab" class="onglet" data-onglet="textes" aria-selected="false">Textes inclus</button>
     </nav>
@@ -26,36 +30,49 @@
   <main id="questions" class="panneau actif" role="tabpanel">
     <p id="bandeau-statique" class="bandeau-statique" hidden></p>
     <form id="form-question" class="barre-question">
-      <input id="champ-question" type="search" autocomplete="off" autofocus
-             placeholder="Ex. : Combien de temps dure l'intervalle à 11 points ?">
+      <input id="champ-question" type="search" autocomplete="off" autofocus enterkeyhint="search"
+             aria-label="Question sur le règlement" placeholder="Décrivez la situation (ex. : joueur en retard à l'appel de son match)">
       <select id="filtre-categorie" title="Limiter la recherche à une catégorie de textes">
         <option value="">Tous les textes</option>
       </select>
-      <button type="submit" class="bouton principal">Demander</button>
+      <button type="submit" class="bouton principal">Chercher</button>
     </form>
-    <div id="exemples" class="exemples"></div>
     <div id="zone-ia" class="zone-ia">
-      <label class="case"><input type="checkbox" id="activer-ia" disabled> Réponse rédigée par l'IA</label>
-      <select id="modele-ia" disabled title="Modèle utilisé"></select>
-      <span id="etat-ia" class="etat-ia">IA : vérification…</span>
+      <label class="case" title="Une IA rédige une réponse courte à partir des passages trouvés, avec leurs références">
+        <input type="checkbox" id="activer-ia"> Réponse par l'IA</label>
+      <label class="case" title="L'IA reformule d'abord la question avec le vocabulaire des règlements pour mieux chercher">
+        <input type="checkbox" id="recherche-ia"> Recherche assistée</label>
+      <select id="modele-ia" disabled title="Modèle utilisé" aria-label="Modèle d'IA"></select>
+      <span id="etat-ia" class="etat-ia">IA : non configurée</span>
       <button type="button" id="bouton-reglages-ia" class="bouton">⚙ Réglages IA</button>
     </div>
     <form id="reglages-ia" class="carte reglages-ia" hidden>
-      <h2>Serveur d'IA (API compatible OpenAI)</h2>
-      <p class="aide">Ollama sur cet ordinateur, dans un conteneur Docker (local ou sur une autre machine) ou tout serveur
-        compatible OpenAI. Exemples : <code>http://127.0.0.1:11434/v1</code>, <code>http://192.168.1.20:11434/v1</code>,
-        <code>http://serveur-docker:11434</code> (le suffixe <code>/v1</code> est ajouté si besoin).</p>
-      <label>Adresse du serveur <input id="ia-url" type="text" spellcheck="false" placeholder="http://127.0.0.1:11434/v1"></label>
-      <label>Clé d'API (facultative, inutile pour Ollama)
-        <input id="ia-cle" type="password" autocomplete="off" placeholder="aucune"></label>
+      <h2>Fournisseur d'IA</h2>
+      <label>Fournisseur <select id="ia-fournisseur"></select></label>
+      <p class="aide" id="ia-aide"></p>
+      <label id="bloc-ia-url">Adresse du serveur (API compatible OpenAI)
+        <input id="ia-url" type="text" spellcheck="false" placeholder="http://127.0.0.1:11434/v1"></label>
+      <label id="bloc-ia-cle"><span>Clé d'API <a id="lien-cle-ia" class="lien" target="_blank" rel="noopener">obtenir une clé ↗</a></span>
+        <input id="ia-cle" type="password" autocomplete="off" spellcheck="false" placeholder="aucune"></label>
       <label class="case"><input type="checkbox" id="ia-effacer-cle"> effacer la clé enregistrée</label>
+      <p class="aide confidentialite" id="ia-confidentialite"></p>
+      <p class="aide" id="ia-stockage"></p>
       <div class="actions-reglages">
         <button type="submit" class="bouton principal">Enregistrer et tester</button>
         <button type="button" id="fermer-reglages-ia" class="bouton">Fermer</button>
-        <span id="resultat-test-ia" class="resultat-test"></span>
+        <span id="resultat-test-ia" class="resultat-test" role="status"></span>
       </div>
     </form>
-    <div id="resultats-question" class="resultats"></div>
+    <div id="resultats-question" class="resultats" aria-live="polite"></div>
+    <section id="raccourcis" class="raccourcis">
+      <h2>Situations fréquentes</h2>
+      <div id="situations" class="exemples"></div>
+      <div id="bloc-historique" hidden>
+        <h2>Dernières questions <button type="button" id="effacer-historique" class="lien-bouton">effacer</button></h2>
+        <div id="historique" class="exemples"></div>
+      </div>
+      <p class="astuce">Astuce : touche <kbd>/</kbd> pour revenir à la question.</p>
+    </section>
   </main>
 
   <!-- ===================== Onglet 2 : règlement ===================== -->
@@ -98,6 +115,34 @@
     </div>
   </main>
 
+  <!-- ===================== Suggestion d'amélioration ===================== -->
+  <dialog id="dialogue-suggestion" class="dialogue">
+    <form id="form-suggestion" method="dialog">
+      <h2>💡 Suggérer une amélioration</h2>
+      <p class="aide" id="aide-suggestion"></p>
+      <label>Type
+        <select id="sugg-type">
+          <option>Amélioration</option>
+          <option>Réponse incorrecte ou incomplète</option>
+          <option>Texte réglementaire manquant ou obsolète</option>
+          <option>Problème technique</option>
+          <option>Autre</option>
+        </select></label>
+      <label>Titre <input id="sugg-titre" type="text" required minlength="5" maxlength="120" placeholder="En une phrase"></label>
+      <label>Description <textarea id="sugg-description" required minlength="10" maxlength="4000" rows="6"
+        placeholder="Ce qui manque, ce qui ne va pas, ce qui vous aiderait pendant une compétition…"></textarea></label>
+      <label class="case"><input type="checkbox" id="sugg-contexte"> joindre ma dernière question et la réponse affichée</label>
+      <label class="piege" aria-hidden="true">Site web <input id="sugg-site" type="text" tabindex="-1" autocomplete="off"></label>
+      <p class="aide">N'indiquez pas de données personnelles (noms de joueurs, licences…) : la suggestion sera publique.</p>
+      <div class="actions-reglages">
+        <button type="submit" value="envoyer" class="bouton principal" id="envoyer-suggestion">Envoyer</button>
+        <button type="button" id="annuler-suggestion" class="bouton">Annuler</button>
+        <span id="resultat-suggestion" class="resultat-test" role="status"></span>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="statique/config.js"></script>
   <script src="statique/app.js"></script>
 </body>
 </html>

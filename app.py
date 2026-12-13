@@ -6,6 +6,7 @@
     python app.py --data ~/BadData      # dossier de données choisi
     python app.py --changer-dossier     # redemander l'emplacement des données
     python app.py --ia-url http://192.168.1.20:11434   # Ollama dans un Docker distant
+    python app.py --ia-fournisseur gemini --ia-cle VOTRE_CLE   # Google Gemini
 
 Au tout premier lancement, les textes officiels sont téléchargés depuis le
 site de la FFBaD (une seule fois). Ensuite, tout fonctionne hors ligne.
@@ -19,7 +20,7 @@ import threading
 import webbrowser
 
 from reglement_badminton import chemins, reseau
-from reglement_badminton.ia_locale import ConfigIA
+from reglement_badminton.ia import FOURNISSEURS, ConfigIA
 from reglement_badminton.serveur import demarrer
 from reglement_badminton.telechargement import construire_corpus
 from reglement_badminton.version import VERSION
@@ -49,13 +50,14 @@ def main() -> None:
     donnees = parseur.add_argument_group("dossier de données")
     donnees.add_argument("--data", help="dossier de données à utiliser (mémorisé ; env. REGLEMENT_DATA)")
     donnees.add_argument("--changer-dossier", action="store_true", help="redemander où placer le dossier de données")
-    ia = parseur.add_argument_group("IA (API compatible OpenAI : Ollama local, Docker ou distant)")
+    ia = parseur.add_argument_group("IA (Ollama local ou distant, Gemini, OpenAI, Mistral, autre compatible OpenAI)")
+    ia.add_argument("--ia-fournisseur", choices=list(FOURNISSEURS), help="fournisseur d'IA (env. REGLEMENT_IA_FOURNISSEUR)")
     ia.add_argument("--ia-url", help="adresse du serveur, ex. http://192.168.1.20:11434/v1 (env. REGLEMENT_IA_URL)")
-    ia.add_argument("--ia-cle", help="clé d'API si le serveur en demande une (env. REGLEMENT_IA_CLE)")
+    ia.add_argument("--ia-cle", help="clé d'API (env. REGLEMENT_IA_CLE ; pour Gemini : GEMINI_API_KEY)")
     ia.add_argument("--ia-modele", help="modèle utilisé par défaut, ex. mistral (env. REGLEMENT_IA_MODELE)")
     arguments = parseur.parse_args()
 
-    print(f"Règlement des compétitions de badminton — version {VERSION}\n")
+    print(f"Assistant juge-arbitre — règlements badminton FFBaD — version {VERSION}\n")
     reseau.definir_fichier_ca(arguments.ca)
     dossier = chemins.choisir(arguments.data, arguments.changer_dossier)
     print(f"Dossier de données : {dossier}\n")
@@ -65,12 +67,16 @@ def main() -> None:
         construire_corpus()
         print()
 
-    config_ia = ConfigIA(arguments.ia_url, arguments.ia_cle, arguments.ia_modele)
+    config_ia = ConfigIA(arguments.ia_url, arguments.ia_cle, arguments.ia_modele, fournisseur=arguments.ia_fournisseur)
     serveur = demarrer(port=arguments.port, config_ia=config_ia)
     adresse = f"http://127.0.0.1:{serveur.server_address[1]}/"
     print(f"Application disponible sur {adresse}")
-    modeles = config_ia.modeles()
-    print(f"IA : {config_ia.url} — " + (f"{len(modeles)} modèle(s) disponible(s)" if modeles else "aucun serveur joignable (optionnel)"))
+    if config_ia.fournisseur.get("cle_requise") and not config_ia.cle:
+        etat_ia = "clé d'API à saisir (optionnel, bouton « Réglages IA »)"
+    else:
+        modeles = config_ia.modeles()
+        etat_ia = f"{len(modeles)} modèle(s) disponible(s)" if modeles else "non disponible (optionnel, bouton « Réglages IA »)"
+    print(f"IA : {config_ia.fournisseur['nom']} ({config_ia.url}) — {etat_ia}")
     print("Fermez cette fenêtre ou appuyez sur Ctrl+C pour quitter.")
     if not arguments.sans_navigateur:
         threading.Timer(0.8, webbrowser.open, args=(adresse,)).start()

@@ -53,6 +53,10 @@ jobs:
       - name: Numéro de version
         shell: bash
         run: printf 'VERSION = "%s"\n' "$VERSION" > reglement_badminton/version.py
+      - name: Relais des suggestions anonymes (facultatif)
+        env:
+          URL_RELAIS_SUGGESTIONS: ${{ vars.URL_RELAIS_SUGGESTIONS }}
+        run: python outils/configurer.py
       - name: Fabrication de l'exécutable portable
         run: pyinstaller --noconfirm --clean reglement_badminton.spec
       - name: Vérification de l'exécutable
