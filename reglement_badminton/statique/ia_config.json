@@ -1,0 +1,101 @@
+{
+ "_commentaire": "Fournisseurs d'IA et consignes, partagés par l'application Python (ia.py) et la version en ligne (ia.js). Tous parlent l'API compatible OpenAI (/models, /chat/completions).",
+ "fournisseurs": [
+  {
+   "id": "local",
+   "nom": "Ollama / IA locale",
+   "url": "http://127.0.0.1:11434/v1",
+   "url_modifiable": true,
+   "cle_requise": false,
+   "aide": "Ollama sur cet ordinateur, dans un conteneur Docker ou sur une autre machine du réseau (ex. http://192.168.1.20:11434/v1).",
+   "confidentialite": "Les questions et les extraits restent sur votre machine ou votre réseau.",
+   "preferes": [
+    "mistral",
+    "llama",
+    "qwen",
+    "gemma"
+   ]
+  },
+  {
+   "id": "gemini",
+   "nom": "Google Gemini",
+   "url": "https://generativelanguage.googleapis.com/v1beta/openai",
+   "url_modifiable": false,
+   "cle_requise": true,
+   "lien_cle": "https://aistudio.google.com/apikey",
+   "aide": "Créez une clé d'API gratuite sur Google AI Studio, puis collez-la ci-dessous.",
+   "confidentialite": "La question et les extraits du règlement sont envoyés à Google. Avec une clé gratuite, Google peut utiliser ces contenus pour améliorer ses services : n'y mettez pas de données personnelles (noms de joueurs…).",
+   "preferes": [
+    "gemini-2.5-flash",
+    "gemini-flash-latest",
+    "flash"
+   ],
+   "parametres": {
+    "reasoning_effort": "low"
+   }
+  },
+  {
+   "id": "openai",
+   "nom": "OpenAI (ChatGPT)",
+   "url": "https://api.openai.com/v1",
+   "url_modifiable": false,
+   "cle_requise": true,
+   "lien_cle": "https://platform.openai.com/api-keys",
+   "aide": "Clé d'API OpenAI (payante, distincte de l'abonnement ChatGPT).",
+   "confidentialite": "La question et les extraits du règlement sont envoyés à OpenAI.",
+   "preferes": [
+    "gpt-5-mini",
+    "gpt-4.1-mini",
+    "gpt-4o-mini",
+    "mini"
+   ]
+  },
+  {
+   "id": "mistral",
+   "nom": "Mistral AI",
+   "url": "https://api.mistral.ai/v1",
+   "url_modifiable": false,
+   "cle_requise": true,
+   "lien_cle": "https://console.mistral.ai/api-keys",
+   "aide": "Clé d'API Mistral AI (entreprise française, offre gratuite disponible).",
+   "confidentialite": "La question et les extraits du règlement sont envoyés à Mistral AI.",
+   "preferes": [
+    "mistral-small-latest",
+    "mistral-medium-latest",
+    "small"
+   ]
+  },
+  {
+   "id": "autre",
+   "nom": "Autre (compatible OpenAI)",
+   "url": "",
+   "url_modifiable": true,
+   "cle_requise": false,
+   "aide": "Tout serveur compatible OpenAI : LM Studio, vLLM, LocalAI, OpenRouter… (adresse se terminant en général par /v1).",
+   "confidentialite": "La question et les extraits du règlement sont envoyés au serveur indiqué.",
+   "preferes": []
+  }
+ ],
+ "modeles_exclus": [
+  "embed",
+  "tts",
+  "image",
+  "imagen",
+  "veo",
+  "aqa",
+  "audio",
+  "transcribe",
+  "moderation",
+  "whisper",
+  "dall-e",
+  "realtime",
+  "search",
+  "ocr",
+  "computer-use",
+  "native-audio",
+  "live",
+  "robotics"
+ ],
+ "consigne_reponse": "Tu assistes un juge-arbitre de badminton PENDANT une compétition officielle de la Fédération Française de Badminton (FFBaD). Il a besoin d'une réponse fiable et immédiatement applicable.\n\nRéponds en français, UNIQUEMENT à partir des extraits du règlement fournis, en respectant ce format :\n**Réponse :** la décision ou la règle applicable, en 1 à 3 phrases claires.\n**Références :** les articles ou règles précis qui fondent la réponse, chacun suivi du numéro de l'extrait entre crochets, par exemple « règle 16.2 [1] ».\n**À vérifier :** uniquement si c'est utile, ce qui dépend du règlement particulier de la compétition ou d'éléments non précisés dans la question.\n**Confiance :** un pourcentage de 0 à 100 % suivi d'une courte justification. Barème : 85-100 % si un extrait répond explicitement et directement à la question ; 50-84 % si la réponse se déduit des extraits mais avec une part d'interprétation ; moins de 50 % si les extraits ne traitent pas vraiment la situation.\n\nNe cite que des numéros d'extraits qui existent. Si les extraits ne permettent pas de répondre avec certitude, dis-le clairement dans « Réponse » et indique quoi consulter ; n'invente jamais de règle.",
+ "consigne_recherche": "Tu aides à chercher dans les règlements de badminton de la FFBaD (Règles officielles du badminton, Règlement général des compétitions, règlements des championnats, interclubs, codes de conduite, cartons, forfaits…). Transforme la question du juge-arbitre en mots-clés de recherche, en utilisant le vocabulaire officiel des règlements (par ex. : faute, let, service, intervalle, mauvaise conduite, avertissement, carton, forfait, abandon, disqualification, juge-arbitre, arbitre, conseiller, volant, tenue, blessure, retard, appel des matches, tête de série, tableau, surclassement, catégorie d'âge). Réponds uniquement par une seule ligne de 5 à 12 mots-clés séparés par des espaces, sans phrase ni ponctuation."
+}

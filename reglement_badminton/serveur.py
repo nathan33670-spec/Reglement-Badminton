@@ -13,8 +13,9 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .ia_locale import ConfigIA
-from .moteur import Moteur
+from .ia import ConfigIA, modele_prefere
+from .version import VERSION
+from .moteur import FICHIER_SYNONYMES, Moteur, charger_synonymes
 from . import chemins
 
 DOSSIER_STATIQUE = Path(__file__).resolve().parent / "statique"
@@ -26,11 +27,14 @@ class Application:
         self.fichier_corpus = fichier_corpus
         self.ia = config_ia or ConfigIA()
         self.corpus_brut = fichier_corpus.read_bytes()
-        self.moteur = Moteur.depuis_fichier(fichier_corpus)
+        # Synonymes : dictionnaire fourni + synonymes.json facultatif du dossier de données.
+        self.fichier_synonymes = fichier_corpus.parent / "synonymes.json"
+        self.moteur = Moteur.depuis_fichier(fichier_corpus, charger_synonymes(FICHIER_SYNONYMES, self.fichier_synonymes))
 
     def infos(self) -> dict:
         corpus = self.moteur.corpus
         return {
+            "version": VERSION,
             "saison": corpus["saison"],
             "source": corpus["source"],
             "nombre_passages": len(self.moteur.passages),
@@ -49,8 +53,14 @@ class Application:
         }
 
 
-    def etat_ia(self) -> dict:
-        return {**self.ia.publique(), "modeles": self.ia.modeles()}
+    def etat_ia(self, tester: bool = False) -> dict:
+        etat = self.ia.publique()
+        try:
+            etat["modeles"] = self.ia.tester() if tester else self.ia.modeles()
+        except Exception as erreur:
+            etat["modeles"], etat["erreur"] = [], str(erreur)
+        etat["modele_suggere"] = etat["modele"] or modele_prefere(self.ia.actif, etat["modeles"])
+        return etat
 
 
 def creer_gestionnaire(app: Application):
@@ -125,26 +135,31 @@ def creer_gestionnaire(app: Application):
                 self._json({"erreur": "JSON invalide"}, HTTPStatus.BAD_REQUEST)
                 return
             if chemin == "/api/ia":
+                # 1. recherche assistée (mots-clés proposés par l'IA), 2. réponse à partir des extraits.
                 try:
                     question = demande["question"].strip()
-                    resultat = app.moteur.interroger(question, 6, set(demande.get("docs") or []) or None)
+                    documents = set(demande.get("docs") or []) or None
+                    mots_cles, avertissement = "", ""
+                    if demande.get("recherche_ia"):
+                        try:
+                            mots_cles = app.ia.rechercher_mots_cles(question, demande.get("modele"))
+                        except Exception as erreur:  # la recherche classique suffit
+                            avertissement = f"Recherche assistée indisponible : {erreur}"
+                    resultat = app.moteur.interroger(f"{question} {mots_cles}".strip(), 8, documents)
                     texte = app.ia.rediger_reponse(question, resultat["passages"], demande.get("modele"))
-                    self._json({"reponse": texte, "passages": resultat["passages"]})
+                    self._json({"reponse": texte, "passages": resultat["passages"], "mots_cles": mots_cles,
+                                "avertissement": avertissement, "modele": demande.get("modele") or app.ia.modele_effectif(),
+                                "fournisseur": app.ia.fournisseur["nom"]})
                 except Exception as erreur:
-                    self._json({"erreur": f"Le modèle n'a pas pu répondre : {erreur}"}, HTTPStatus.BAD_GATEWAY)
+                    self._json({"erreur": f"L'IA n'a pas pu répondre : {erreur}"}, HTTPStatus.BAD_GATEWAY)
             elif chemin == "/api/ia/config":
-                # Enregistre les réglages puis vérifie la connexion.
+                # Enregistre les réglages (fournisseur, adresse, clé, modèle) puis vérifie la connexion.
                 try:
-                    app.ia.modifier(demande.get("url"), demande.get("cle"), demande.get("modele"))
+                    app.ia.modifier(demande.get("url"), demande.get("cle"), demande.get("modele"), demande.get("fournisseur"))
                 except ValueError as erreur:
                     self._json({"erreur": str(erreur)}, HTTPStatus.BAD_REQUEST)
                     return
-                etat = app.ia.publique()
-                try:
-                    etat["modeles"] = app.ia.tester()
-                except Exception as erreur:
-                    etat["modeles"], etat["erreur"] = [], str(erreur)
-                self._json(etat)
+                self._json(app.etat_ia(tester=demande.get("tester", True)))
             else:
                 self._json({"erreur": "introuvable"}, HTTPStatus.NOT_FOUND)
 

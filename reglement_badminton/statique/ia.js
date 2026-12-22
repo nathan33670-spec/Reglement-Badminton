@@ -1,0 +1,193 @@
+/* IA dans le navigateur — version en ligne (GitHub Pages), sans serveur.
+ *
+ * Équivalent JavaScript de reglement_badminton/ia.py : mêmes fournisseurs et mêmes
+ * consignes (ia_config.json). L'appel part directement du navigateur vers le
+ * fournisseur choisi (Gemini, OpenAI, Mistral, Ollama…). Les réglages, clés d'API
+ * comprises, sont conservés uniquement dans ce navigateur (localStorage).
+ */
+"use strict";
+
+(function (global) {
+  const CLE_STOCKAGE = "reglement-badminton-ia";
+
+  function creerIA(config, moteur) {
+    const fournisseurs = Object.fromEntries(config.fournisseurs.map((f) => [f.id, f]));
+    const urlParDefaut = fournisseurs.local.url;
+    let cacheModeles = {};
+
+    function lire() {
+      let r = {};
+      try { r = JSON.parse(localStorage.getItem(CLE_STOCKAGE) || "{}"); } catch (e) { r = {}; }
+      const reglages = {};
+      for (const id of Object.keys(fournisseurs)) reglages[id] = { url: "", cle: "", modele: "", ...(r.fournisseurs || {})[id] };
+      return { actif: fournisseurs[r.actif] ? r.actif : "local", fournisseurs: reglages };
+    }
+    let etatStocke = lire();
+    const ecrire = () => localStorage.setItem(CLE_STOCKAGE, JSON.stringify(etatStocke));
+
+    function normaliserUrl(url, defaut = urlParDefaut) {
+      url = (url || "").trim().replace(/\/+$/, "");
+      if (!url) return defaut;
+      if (!url.includes("://")) url = "http://" + url;
+      let u;
+      try { u = new URL(url); } catch (e) { throw new Error(`adresse invalide : ${url}`); }
+      if (!["http:", "https:"].includes(u.protocol) || !u.hostname) throw new Error(`adresse invalide : ${url}`);
+      if (u.pathname === "/" || u.pathname === "") url += "/v1";
+      return url;
+    }
+
+    const actif = () => fournisseurs[etatStocke.actif];
+    const reglagesActifs = () => etatStocke.fournisseurs[etatStocke.actif];
+    const urlActive = () => (actif().url_modifiable ? normaliserUrl(reglagesActifs().url, actif().url || urlParDefaut) : actif().url);
+
+    function filtrerModeles(ids) {
+      const propres = [...new Set(ids.map((i) => i.replace(/^models\//, "")))];
+      return propres.filter((m) => !config.modeles_exclus.some((e) => m.toLowerCase().includes(e))).sort();
+    }
+
+    function modelePrefere(id, disponibles) {
+      for (const p of fournisseurs[id].preferes || []) {
+        if (disponibles.includes(p)) return p;
+        const m = disponibles.find((x) => x.includes(p) && !x.includes("lite") && !x.includes("preview"));
+        if (m) return m;
+      }
+      return disponibles[0] || "";
+    }
+
+    async function requete(chemin, corps = null, delai = 8000) {
+      const f = actif(), r = reglagesActifs(), url = urlActive();
+      if (f.cle_requise && !r.cle) throw new Error(`clé d'API ${f.nom} manquante (bouton « Réglages IA »)`);
+      const entetes = { "Content-Type": "application/json" };
+      if (r.cle) entetes.Authorization = `Bearer ${r.cle}`;
+      const abandon = new AbortController();
+      const minuteur = setTimeout(() => abandon.abort(), delai);
+      let reponse;
+      try {
+        reponse = await fetch(url + chemin, {
+          method: corps ? "POST" : "GET", headers: entetes, signal: abandon.signal,
+          body: corps ? JSON.stringify(corps) : undefined,
+        });
+      } catch (e) {
+        if (e.name === "AbortError") throw new Error(`pas de réponse de ${url} (délai dépassé)`);
+        const ollama = f.id === "local" ? ` Pour Ollama, autorisez ce site : OLLAMA_ORIGINS=${location.origin}` : "";
+        throw new Error(`connexion impossible à ${url} : serveur arrêté, adresse incorrecte ou appels depuis un navigateur refusés.${ollama}`);
+      } finally {
+        clearTimeout(minuteur);
+      }
+      const texte = await reponse.text();
+      if (!reponse.ok) {
+        const erreur = new Error(`HTTP ${reponse.status} sur ${url}${chemin} : ${texte.slice(0, 300)}`);
+        erreur.code = reponse.status;
+        throw erreur;
+      }
+      return JSON.parse(texte);
+    }
+
+    async function tester() {
+      const liste = filtrerModeles(((await requete("/models")).data || []).map((m) => m.id));
+      cacheModeles[etatStocke.actif] = liste;
+      return liste;
+    }
+
+    async function modeleEffectif() {
+      if (reglagesActifs().modele) return reglagesActifs().modele;
+      const choix = modelePrefere(etatStocke.actif, cacheModeles[etatStocke.actif] || (await tester()));
+      if (!choix) throw new Error("aucun modèle disponible sur le serveur");
+      return choix;
+    }
+
+    async function discuter(consigne, message, delai = 300000) {
+      const corps = {
+        model: await modeleEffectif(), temperature: 0.1, stream: false,
+        messages: [{ role: "system", content: consigne }, { role: "user", content: message }],
+      };
+      const parametres = actif().parametres || {};
+      let r;
+      try {
+        r = await requete("/chat/completions", { ...corps, ...parametres }, delai);
+      } catch (e) {
+        if (!Object.keys(parametres).length || e.code !== 400) throw e;
+        r = await requete("/chat/completions", corps, delai); // modèle sans ces options
+      }
+      return ((r.choices[0].message || {}).content || "").trim();
+    }
+
+    function formaterExtraits(question, passages) {
+      const extraits = passages.map((p, i) => {
+        const article = p.titres.length ? ` — ${p.titres.at(-1)}` : "";
+        return `[${i + 1}] ${p.doc_titre}${article} (page ${p.page})\n${p.texte}`;
+      });
+      return "Extraits du règlement :\n\n" + extraits.join("\n\n") + `\n\nQuestion du juge-arbitre : ${question}`;
+    }
+
+    function nettoyerMotsCles(texte) {
+      const ligne = texte.trim().split("\n").find((l) => l.trim()) || "";
+      return ligne.replace(/[^\p{L}\p{N}_\s'-]/gu, " ").split(/\s+/).filter(Boolean).join(" ").slice(0, 200);
+    }
+
+    function publique() {
+      return {
+        actif: etatStocke.actif, nom: actif().nom, url: urlActive(), cle_definie: !!reglagesActifs().cle,
+        modele: reglagesActifs().modele, stockage: "ce navigateur",
+        fournisseurs: config.fournisseurs.map((f) => {
+          const r = etatStocke.fournisseurs[f.id];
+          return {
+            id: f.id, nom: f.nom, url: f.url_modifiable ? (r.url || f.url) : f.url, url_modifiable: f.url_modifiable,
+            cle_requise: f.cle_requise, cle_definie: !!r.cle, modele: r.modele, lien_cle: f.lien_cle || "",
+            aide: f.aide || "", confidentialite: f.confidentialite || "",
+          };
+        }),
+      };
+    }
+
+    return {
+      /** Réglages publics (sans les clés) + modèles disponibles. */
+      async etat(avecTest = false) {
+        const e = publique();
+        e.modeles = cacheModeles[etatStocke.actif] || [];
+        if (avecTest) {
+          try { e.modeles = await tester(); } catch (err) { e.erreur = err.message; }
+        }
+        e.modele_suggere = e.modele || modelePrefere(etatStocke.actif, e.modeles);
+        return e;
+      },
+      /** Enregistre les réglages (dans ce navigateur) puis teste la connexion si demandé. */
+      async modifier({ fournisseur, url, cle, modele, tester: avecTest = true }) {
+        if (fournisseur !== undefined) {
+          if (!fournisseurs[fournisseur]) throw new Error(`fournisseur inconnu : ${fournisseur}`);
+          etatStocke.actif = fournisseur;
+        }
+        const r = reglagesActifs();
+        if (url !== undefined && actif().url_modifiable) r.url = normaliserUrl(url, actif().url || urlParDefaut);
+        if (cle !== undefined) r.cle = cle.trim();
+        if (modele !== undefined) r.modele = modele.trim();
+        delete cacheModeles[etatStocke.actif];
+        ecrire();
+        return this.etat(avecTest);
+      },
+      /** Recherche assistée (facultative) puis réponse rédigée à partir des extraits. */
+      async repondre(question, docs, rechercheIA) {
+        let motsCles = "", avertissement = "";
+        if (rechercheIA) {
+          try {
+            motsCles = nettoyerMotsCles(await discuter(config.consigne_recherche, question, 60000));
+          } catch (e) {
+            avertissement = `Recherche assistée indisponible : ${e.message}`;
+          }
+        }
+        const resultat = moteur.interroger(`${question} ${motsCles}`.trim(), 8, docs);
+        const reponse = await discuter(config.consigne_reponse, formaterExtraits(question, resultat.passages));
+        return { reponse, passages: resultat.passages, mots_cles: motsCles, avertissement,
+                 modele: await modeleEffectif(), fournisseur: actif().nom };
+      },
+      /** Efface toutes les clés et réglages enregistrés dans ce navigateur. */
+      oublier() {
+        localStorage.removeItem(CLE_STOCKAGE);
+        etatStocke = lire();
+        cacheModeles = {};
+      },
+    };
+  }
+
+  global.creerIA = creerIA;
+})(typeof window !== "undefined" ? window : globalThis);

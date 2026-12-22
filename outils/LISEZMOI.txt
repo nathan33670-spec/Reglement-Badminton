@@ -1,5 +1,5 @@
-RÈGLEMENT DES COMPÉTITIONS DE BADMINTON — version portable {version}
-=====================================================================
+ASSISTANT JUGE-ARBITRE — RÈGLEMENTS BADMINTON FFBaD — version portable {version}
+=================================================================================
 
 Aucune installation : le programme se lance directement.
 
@@ -30,6 +30,13 @@ DOSSIER DE DONNÉES
 PROXY D'ENTREPRISE (erreur CERTIFICATE_VERIFY_FAILED)
   Le programme utilise les certificats du système. Si l'erreur persiste :
       ReglementBadminton --ca chemin/vers/certificat-entreprise.pem
+
+IA (FACULTATIF)
+  Bouton « Réglages IA » dans l'application : Ollama (local ou Docker),
+  Google Gemini (clé gratuite : https://aistudio.google.com/apikey),
+  Mistral AI, OpenAI ou autre serveur compatible OpenAI. L'IA rédige une
+  réponse courte avec ses références, à partir des extraits du règlement.
+  Ou au lancement :  ReglementBadminton --ia-fournisseur gemini --ia-cle CLE
 
 AUTRES OPTIONS :  ReglementBadminton --help
 
