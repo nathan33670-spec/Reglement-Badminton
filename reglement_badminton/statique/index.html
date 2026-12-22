@@ -22,6 +22,7 @@
     <nav class="onglets" role="tablist">
       <button role="tab" class="onglet actif" data-onglet="questions" aria-selected="true">Question en direct</button>
       <button role="tab" class="onglet" data-onglet="reglement" aria-selected="false">Consulter le règlement</button>
+      <button role="tab" class="onglet" data-onglet="echeancier" aria-selected="false">Échéancier</button>
       <button role="tab" class="onglet" data-onglet="textes" aria-selected="false">Textes inclus</button>
     </nav>
   </header>
@@ -105,7 +106,46 @@
     </section>
   </main>
 
-  <!-- ===================== Onglet 3 : textes ===================== -->
+  <!-- ===================== Onglet 3 : échéancier ===================== -->
+  <main id="echeancier" class="panneau" role="tabpanel" hidden>
+    <div class="page-echeancier">
+      <p class="intro-echeancier">Vérifiez qu'une compétition individuelle <strong>tient dans le temps</strong> et
+        <strong>respecte le RGC</strong> : formats des tableaux, poules et sortants, horaires, temps de repos, 8 matchs par jour.
+        Tous les matchs sont placés sur les terrains disponibles pour estimer l'heure de fin de chaque tour.</p>
+      <form id="form-echeancier" class="formulaire-echeancier" autocomplete="off" onsubmit="return false">
+        <section class="carte">
+          <h2>Compétition</h2>
+          <div class="grille-champs">
+            <label>Niveau (durées de l'annexe 7) <select id="ech-niveau"></select></label>
+            <label>Durée d'un simple (min) <input id="ech-duree-simple" type="number" min="5" max="120" step="1"></label>
+            <label>Durée d'un double (min) <input id="ech-duree-double" type="number" min="5" max="120" step="1"></label>
+            <label>Joueurs concernés <select id="ech-type"></select></label>
+            <label>Temps de repos (min, 20 à 30) <input id="ech-repos" type="number" min="0" max="90" step="1"></label>
+            <label>Marge (temps morts, %) <input id="ech-marge" type="number" min="0" max="100" step="1"></label>
+            <label>Marge en plus pour demi-finales et finales (%) <input id="ech-marge-finales" type="number" min="0" max="100" step="1"></label>
+            <label>Nombre de jours <select id="ech-nb-jours"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+          </div>
+          <div class="tableau-defilant"><table class="table-jours">
+            <thead><tr><th>Jour</th><th>Premier match</th><th>Fin des matchs</th><th>Terrains</th><th>Veille de jour férié</th></tr></thead>
+            <tbody id="ech-jours"></tbody>
+          </table></div>
+        </section>
+        <section class="carte">
+          <h2>Séries <span class="aide-inline">(autant que nécessaire)</span></h2>
+          <div id="ech-series" class="liste-series"></div>
+          <div class="actions-reglages">
+            <button type="button" id="ech-ajouter" class="bouton principal">+ Ajouter une série</button>
+            <button type="button" id="ech-exemple" class="bouton">Charger un exemple</button>
+            <button type="button" id="ech-vider" class="bouton">Tout effacer</button>
+            <button type="button" id="ech-imprimer" class="bouton">🖨 Imprimer</button>
+          </div>
+        </section>
+      </form>
+      <section id="ech-resultats" class="resultats-echeancier" aria-live="polite"></section>
+    </div>
+  </main>
+
+  <!-- ===================== Onglet 4 : textes ===================== -->
   <main id="textes" class="panneau" role="tabpanel" hidden>
     <div class="page-textes">
       <p id="intro-textes"></p>
@@ -144,5 +184,7 @@
 
   <script src="statique/config.js"></script>
   <script src="statique/app.js"></script>
+  <script src="statique/echeancier.js"></script>
+  <script src="statique/echeancier_vue.js"></script>
 </body>
 </html>

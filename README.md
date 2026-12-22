@@ -22,6 +22,19 @@ ses références. Elle existe en **version en ligne** (rien à installer, utilis
 - **Onglet « Consulter le règlement »** : lecture du texte intégral, recherche dans tous les textes ou dans le texte
   ouvert (sans tenir compte des accents ni des majuscules, option « mot entier »), navigation d'une occurrence à
   l'autre (▲ ▼ ou Entrée / Maj+Entrée).
+- **Onglet « Échéancier »** : vérifie qu'une compétition individuelle tient dans le temps et respecte le RGC.
+  - Saisie : 1 à 4 jours (horaires, nombre de terrains, veille de jour férié), niveau (durées moyennes de l'annexe 7,
+    modifiables), temps de repos, marges ; puis **autant de séries que nécessaire** : discipline, nombre d'inscrits,
+    format (*élimination directe*, *poule unique*, *poules + élimination directe* avec taille des poules et
+    **1 ou 2 sortants**), jour(s) de jeu.
+  - Contrôles du RGC, avec lien vers l'article : minimums (8 en élimination directe, 6 en poules, 3 en poule unique),
+    poules de 3 à 6 d'écart 1 au plus et 10 poules au plus, poule unique jusqu'à 7, élimination directe obligatoire
+    dès 33 (annexe 12), 1 ou 2 sortants, tableau final complet (avec propositions de formats), repos de 20 à 30 min,
+    pas de match avant 8 h ni après 23 h, fin à 19 h ou 21 h le dernier jour sauf veille de jour férié, 8 matchs au
+    plus par joueur et par jour (aussi en cumul simple + double + mixte).
+  - Tous les matchs sont placés sur les terrains (repos respecté, séries qui avancent tour par tour) : verdict
+    « ça passe / ça ne passe pas », heure de fin par jour et par série, **échéancier indicatif** (début de chaque
+    tour) imprimable et diagramme d'occupation des terrains. La saisie est conservée dans le navigateur.
 - **Onglet « Textes inclus »** : la liste des textes, avec un lien vers la source officielle.
 - **💡 Suggérer une amélioration** : un formulaire qui crée un ticket (issue) sur GitHub — anonyme, sans compte,
   si le [relais de suggestions](relais-suggestions/LISEZMOI.md) est déployé.
@@ -297,8 +310,9 @@ reglement_badminton/
   ia.py                        IA via l'API compatible OpenAI (Ollama, Gemini, Mistral, OpenAI…)
   serveur.py                   serveur HTTP local (bibliothèque standard)
   statique/                    interface (HTML, CSS, JavaScript) ; ia_config.json = fournisseurs et consignes ;
-                               moteur.js et ia.js = moteur et IA de la version en ligne ; pwa/ = hors ligne
-tests/                         tests (moteur de recherche, connexion IA, certificats, site, relais)
+                               moteur.js et ia.js = moteur et IA de la version en ligne ; pwa/ = hors ligne ;
+                               echeancier.js (calcul) et echeancier_vue.js (onglet Échéancier)
+tests/                         tests (moteur de recherche, connexion IA, certificats, site, relais, échéancier)
 relais-suggestions/            relais des suggestions anonymes (Cloudflare Worker)
 docker-compose.ollama.yml      exemple : Ollama dans Docker
 reglement_badminton.spec       fabrication de l'exécutable portable (PyInstaller)
