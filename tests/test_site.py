@@ -100,7 +100,7 @@ class TestConstructionSite(unittest.TestCase):
         import construire_site
 
         with tempfile.TemporaryDirectory() as dossier, \
-                mock.patch.dict(os.environ, {"URL_RELAIS_SUGGESTIONS": "https://relais.exemple.workers.dev",
+                mock.patch.dict(os.environ, {"URL_RELAIS": "https://relais.exemple.workers.dev/",
                                              "GITHUB_RUN_NUMBER": "77"}):
             sortie = construire_site.construire(Path(dossier) / "site")
             page = (sortie / "index.html").read_text(encoding="utf-8")
@@ -108,7 +108,7 @@ class TestConstructionSite(unittest.TestCase):
                             'rel="manifest"'):
                 self.assertIn(attendu, page)
             self.assertLess(page.index("ia.js"), page.index("app.js"))
-            self.assertIn('relaisSuggestions: "https://relais.exemple.workers.dev"',
+            self.assertIn('relais: "https://relais.exemple.workers.dev"',
                           (sortie / "statique" / "config.js").read_text(encoding="utf-8"))
             sw = (sortie / "sw.js").read_text(encoding="utf-8")
             self.assertNotIn("__", sw.replace("__VERSION__", ""))

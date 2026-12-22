@@ -44,7 +44,7 @@ ses références. Elle existe en **version en ligne** (rien à installer, utilis
     La saisie est conservée dans le navigateur.
 - **Onglet « Textes inclus »** : la liste des textes, avec un lien vers la source officielle.
 - **💡 Suggérer une amélioration** : un formulaire qui crée un ticket (issue) sur GitHub — anonyme, sans compte,
-  si le [relais de suggestions](relais-suggestions/LISEZMOI.md) est déployé.
+  si le [relais en ligne](relais/LISEZMOI.md) est déployé.
 
 > Aide à la décision : la réponse ne remplace ni le texte officiel ni le règlement particulier de la compétition.
 
@@ -57,7 +57,9 @@ sans rien installer, sur ordinateur, tablette ou téléphone. La recherche se fa
   « Installer l'application » / « Ajouter à l'écran d'accueil » la place comme une application.
 - **IA directement depuis le navigateur** : ⚙ Réglages IA › *Google Gemini* (clé gratuite sur
   [Google AI Studio](https://aistudio.google.com/apikey)), *Mistral AI*, *OpenAI* ou un serveur compatible OpenAI.
-  La clé reste **dans ce navigateur** (stockage local) et n'est envoyée qu'au fournisseur choisi. Un Ollama local
+  La clé reste **dans ce navigateur** (stockage local) et n'est envoyée qu'au fournisseur choisi.
+  **Derrière un proxy d'entreprise** qui bloque les services d'IA : avec le [relais en ligne](relais/LISEZMOI.md),
+  le navigateur ne contacte que le relais (et aucune clé n'est nécessaire si le relais a sa clé Gemini). Un Ollama local
   est aussi utilisable s'il autorise le site : `OLLAMA_ORIGINS=https://nathan33670-spec.github.io ollama serve`.
 
 - Les textes sont la copie du dossier [`reglements/`](reglements/) du dépôt : ils **ne se mettent pas à jour**
@@ -320,7 +322,7 @@ reglement_badminton/
                                moteur.js et ia.js = moteur et IA de la version en ligne ; pwa/ = hors ligne ;
                                echeancier.js (calcul) et echeancier_vue.js (onglet Échéancier)
 tests/                         tests (moteur de recherche, connexion IA, certificats, site, relais, échéancier)
-relais-suggestions/            relais des suggestions anonymes (Cloudflare Worker)
+relais/                        relais en ligne : IA sans passer par le réseau de l'utilisateur, suggestions anonymes
 docker-compose.ollama.yml      exemple : Ollama dans Docker
 reglement_badminton.spec       fabrication de l'exécutable portable (PyInstaller)
 outils/                        site GitHub Pages, archive de release et LISEZMOI des versions portables

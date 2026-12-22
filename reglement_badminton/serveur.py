@@ -163,7 +163,8 @@ def creer_gestionnaire(app: Application):
             elif chemin == "/api/ia/config":
                 # Enregistre les réglages (fournisseur, adresse, clé, modèle) puis vérifie la connexion.
                 try:
-                    app.ia.modifier(demande.get("url"), demande.get("cle"), demande.get("modele"), demande.get("fournisseur"))
+                    app.ia.modifier(demande.get("url"), demande.get("cle"), demande.get("modele"), demande.get("fournisseur"),
+                                    demande.get("viaRelais"))
                 except ValueError as erreur:
                     self._json({"erreur": str(erreur)}, HTTPStatus.BAD_REQUEST)
                     return
