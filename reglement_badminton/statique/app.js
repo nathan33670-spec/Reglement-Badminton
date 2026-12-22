@@ -108,6 +108,12 @@ const apiIA = {
     if (!r.actif) throw new Error(r.erreur || "réglages refusés");
     return r;
   },
+  async echeancier(message) {
+    if (STATIQUE) return (await iaNavigateur()).proposerEcheancier(message);
+    const r = await (await envoyerJSON("api/ia/echeancier", { message, modele: $("#modele-ia").value })).json();
+    if (r.erreur) throw new Error(r.erreur);
+    return r;
+  },
   async repondre(question, docs, rechercheIA, modele) {
     if (STATIQUE) return (await iaNavigateur()).repondre(question, docs, rechercheIA);
     const r = await (await envoyerJSON("api/ia", { question, docs, modele, recherche_ia: rechercheIA })).json();

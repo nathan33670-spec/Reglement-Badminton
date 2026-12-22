@@ -107,6 +107,14 @@ def creer_gestionnaire(app: Application):
                 self._fichier(chemins.dossier_pdf(), chemin.removeprefix("/pdf/"))
             elif chemin == "/api/infos":
                 self._json(app.infos())
+            elif chemin == "/api/ia/echeancier":
+                try:
+                    message = str(demande["message"])[:60000]
+                    texte = app.ia.proposer_echeancier(message, demande.get("modele"))
+                    self._json({"reponse": texte, "modele": demande.get("modele") or app.ia.modele_effectif(),
+                                "fournisseur": app.ia.fournisseur["nom"]})
+                except Exception as erreur:
+                    self._json({"erreur": f"L'IA n'a pas pu répondre : {erreur}"}, HTTPStatus.BAD_GATEWAY)
             elif chemin == "/api/ia/config":
                 self._json(app.etat_ia())
             elif chemin == "/api/corpus":

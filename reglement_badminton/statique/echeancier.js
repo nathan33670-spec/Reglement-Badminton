@@ -58,6 +58,7 @@
     m = Math.round(m);
     return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   };
+  const enDuree = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, "0")}` : `${Math.round(m)} min`);
   const puissanceDe2 = (n) => n >= 1 && (n & (n - 1)) === 0;
   const pluriel = (n, mot, motPluriel = mot + "s") => `${n} ${n > 1 ? motPluriel : mot}`;
 
@@ -180,10 +181,12 @@
     r.poules.forEach((taille, numero) => {
       toursPoule(taille).forEach((tour, t) => {
         for (const [a, b] of tour) {
+          const nbTours = toursPoule(taille).length;
           const m = {
             id: matchs.length, serie: index, phase: "poule", libelle: r.poules.length > 1 ? `Poules — tour ${t + 1}` : `Poule — tour ${t + 1}`,
-            ordre: t, joueurs: [`${index}/${numero}/${a}`, `${index}/${numero}/${b}`], deps: [], duree: duree(false),
+            ordre: t, tours: nbTours, joueurs: [`${index}/${numero}/${a}`, `${index}/${numero}/${b}`], deps: [], duree: duree(false),
             jourMin, jourMax, poule: numero,
+            rencontre: `${r.poules.length > 1 ? `Poule ${String.fromCharCode(65 + numero)} : ` : ""}joueur ${a + 1} contre joueur ${b + 1}`,
           };
           matchs.push(m);
           idsPoules.push(m.id);
@@ -205,11 +208,12 @@
         for (let i = 0; i < nombre; i++) {
           let deps;
           if (k === 1) deps = [];
-          else if (k === 2) deps = precedent.filter((_, j) => j % nombre === i); // exemptions réparties
+          else if (k === 2 && precedent.length < 2 * nombre) deps = precedent.filter((_, j) => j % nombre === i); // exemptions réparties
           else deps = [precedent[2 * i], precedent[2 * i + 1]].filter((x) => x !== undefined);
           const m = {
             id: matchs.length, serie: index, phase: "ed", libelle: nomTourED(nominal), ordre: 100 + k,
-            joueurs: [], deps: [...deps, ...idsPoules], duree: duree(finale), jourMin, jourMax,
+            joueurs: [], deps: [...deps, ...idsPoules], depsED: deps, duree: duree(finale), jourMin, jourMax,
+            rencontre: nombre > 1 ? `${nomTourED(nominal).replace(/s$/, "").replace("Quarts de finale", "Quart de finale")} n° ${i + 1}` : nomTourED(nominal),
           };
           matchs.push(m);
           tour.push(m.id);
@@ -226,18 +230,27 @@
     return r;
   }
 
-  /** Programme les matchs sur les terrains, jour par jour (temps en minutes absolues : jour × 1440 + heure). */
+  /** Programme les matchs sur les terrains, jour par jour (temps en minutes absolues : jour × 1440 + heure).
+   *
+   * Règles de priorité, entre les matchs prêts (joueurs reposés, tours précédents terminés) :
+   * 1. une série qui doit finir plus tôt (dernier jour possible) ;
+   * 2. un match urgent : la série ne finirait pas dans la journée (marge du chemin critique < 30 min)
+   *    ou ses joueurs attendent déjà depuis plus de 75 % de l'attente maximale visée ;
+   * 3. une série déjà commencée plutôt qu'une nouvelle, tour par tour (RGC 3.3.1.4), en servant d'abord
+   *    les joueurs qui attendent depuis le plus longtemps : chaque série se joue d'un bloc, deux ou trois
+   *    séries en parallèle occupent les terrains pendant les temps de repos (RGC 3.3.1.3) ;
+   * 4. sinon, la série au plus long chemin critique. */
   function programmer(matchs, p) {
-    // Chemin critique : durée restante la plus longue à partir de chaque match.
     const suivants = matchs.map(() => []);
     for (const m of matchs) for (const d of m.deps) suivants[d].push(m.id);
     for (let i = matchs.length - 1; i >= 0; i--) {
       const m = matchs[i];
-      m.niveau = m.duree + Math.max(0, ...suivants[i].map((s) => matchs[s].niveau));
+      const poule = m.phase === "poule" ? (m.tours - 1 - m.ordre) * (m.duree + p.repos) : 0;
+      const apres = suivants[i].length ? p.repos + Math.max(...suivants[i].map((x) => matchs[x].niveau)) : 0;
+      m.niveau = m.duree + poule + apres;
     }
     const dispo = new Map(); // joueur de poule -> fin de son dernier match
-    // Avancement : rang du tour dans sa série (0 = premier tour, 1 = finale). Les séries avancent
-    // ensemble, tour par tour (RGC 3.3.1.3 et 3.3.1.4) ; à avancement égal, le chemin critique d'abord.
+    // Avancement : rang du tour dans sa série (0 = premier tour, 1 = finale).
     const ordres = new Map();
     for (const m of matchs) {
       if (!ordres.has(m.serie)) ordres.set(m.serie, new Set());
@@ -248,14 +261,39 @@
       const liste = rangs.get(m.serie);
       m.avancement = liste.length > 1 ? liste.indexOf(m.ordre) / (liste.length - 1) : 0;
     }
-    const priorite = (a, b) => a.jourMax - b.jourMax || a.avancement - b.avancement || b.niveau - a.niveau || a.serie - b.serie || a.id - b.id;
 
     p.jours.forEach((jour, d) => {
+      const commencees = new Set(); // séries qui ont déjà joué aujourd'hui
+      const attenteSerie = new Map();
       const debut = d * 1440 + jour.debut, fin = d * 1440 + jour.fin;
       const terrains = Array(Math.max(0, jour.terrains)).fill(debut);
       if (!terrains.length) return;
       const pret = (m) => Math.max(debut, ...m.deps.map((x) => matchs[x].fin + p.repos),
         ...m.joueurs.map((j) => (dispo.has(j) ? dispo.get(j) + p.repos : debut)));
+      // Depuis quand les joueurs de ce match attendent-ils (aujourd'hui) ? -1 : ils n'ont pas encore joué.
+      const attente = (m, t) => {
+        let a = -1;
+        if (m.phase === "poule") {
+          for (const j of m.joueurs) if (dispo.has(j) && dispo.get(j) >= debut) a = Math.max(a, t - dispo.get(j));
+        } else if (m.deps.length) {
+          const fins = (m.depsED.length ? m.depsED : m.deps).map((x) => matchs[x].fin);
+          const derniere = Math.max(...fins);
+          if (derniere >= debut) a = t - derniere;
+        }
+        return a;
+      };
+      const cle = (m, t) => {
+        const a = attente(m, t);
+        const marge = fin - t - m.niveau;
+        const urgent = marge < 30 || (a >= 0 && a >= 0.75 * p.attenteMax);
+        const enCours = commencees.has(m.serie);
+        return [m.jourMax, urgent ? 0 : 1, urgent ? (marge < 30 ? marge : -a) : 0,
+          enCours ? 0 : 1, enCours ? -(attenteSerie.get(m.serie) ?? -1) : 0, enCours ? m.avancement : 0, -a, -m.niveau, m.serie, m.id];
+      };
+      const comparer = (x, y) => {
+        for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i];
+        return 0;
+      };
       for (;;) {
         let c = 0;
         for (let i = 1; i < terrains.length; i++) if (terrains[i] < terrains[c]) c = i;
@@ -269,20 +307,60 @@
           terrains[c] = Number.isFinite(prochain) && prochain < fin ? prochain : Infinity;
           continue;
         }
-        prets.sort(priorite);
-        const m = prets[0];
+        // Série dont un joueur attend depuis le plus longtemps.
+        attenteSerie.clear();
+        for (const x of prets) attenteSerie.set(x.serie, Math.max(attenteSerie.get(x.serie) ?? -1, attente(x, t)));
+        let m = prets[0], meilleure = cle(m, t);
+        for (const autre of prets.slice(1)) {
+          const k = cle(autre, t);
+          if (comparer(k, meilleure) < 0) { m = autre; meilleure = k; }
+        }
         Object.assign(m, { place: true, jour: d, debut: t - d * 1440, fin: t + m.duree, terrain: c });
         m.finJour = m.debut + m.duree;
         terrains[c] = t + m.duree;
         for (const j of m.joueurs) dispo.set(j, t + m.duree);
+        commencees.add(m.serie);
       }
     });
   }
 
-  /** Point d'entrée : vérifie la compétition décrite par `config`. */
-  function verifier(config) {
+  /** Attente des joueurs entre deux matchs d'une même journée (minutes) : liste des écarts. */
+  function attentes(siens, matchs) {
+    const ecarts = [];
+    const parJoueur = new Map();
+    for (const m of siens) {
+      if (m.phase !== "poule") continue;
+      for (const j of m.joueurs) {
+        if (!parJoueur.has(j)) parJoueur.set(j, []);
+        parJoueur.get(j).push(m);
+      }
+    }
+    for (const liste of parJoueur.values()) {
+      liste.sort((a, b) => a.fin - b.fin);
+      for (let i = 1; i < liste.length; i++) if (liste[i].jour === liste[i - 1].jour) ecarts.push(liste[i].fin - liste[i].duree - liste[i - 1].fin);
+    }
+    // Fin de chaque poule, pour l'attente avant la phase finale.
+    const finPoule = new Map();
+    for (const m of siens) if (m.phase === "poule") finPoule.set(m.poule, Math.max(finPoule.get(m.poule) || 0, m.fin));
+    const premiersED = siens.filter((m) => m.phase === "ed" && !m.depsED.length);
+    for (const m of siens) {
+      if (m.phase !== "ed") continue;
+      const debut = m.fin - m.duree;
+      for (const x of m.depsED) if (matchs[x].place && matchs[x].jour === m.jour) ecarts.push(debut - matchs[x].fin);
+    }
+    if (premiersED.length && finPoule.size) {
+      const debutPhaseFinale = Math.min(...premiersED.map((m) => m.fin - m.duree));
+      for (const f of finPoule.values()) {
+        if (Math.floor(f / 1440) === Math.floor(debutPhaseFinale / 1440)) ecarts.push(debutPhaseFinale - f);
+      }
+    }
+    return ecarts.filter((e) => e >= 0);
+  }
+
+  /** Paramètres numériques de la compétition. */
+  function parametres(config) {
     const niveau = DUREES_A07[config.niveau] || DUREES_A07.departemental;
-    const p = {
+    return {
       jours: (config.jours || []).map((j) => ({
         debut: enMinutes(j.debut), fin: enMinutes(j.fin), terrains: Math.max(0, Math.floor(Number(j.terrains) || 0)), veilleFerie: !!j.veilleFerie,
       })),
@@ -291,8 +369,14 @@
       repos: Number(config.repos ?? 20),
       marge: Number(config.marge ?? 10),
       margeFinales: Number(config.margeFinales ?? 10),
+      attenteMax: Number(config.attenteMax) || 120,
       type: TYPES_COMPETITION[config.type] ? config.type : "ouverte",
     };
+  }
+
+  /** Point d'entrée : vérifie la compétition décrite par `config`. */
+  function verifier(config) {
+    const p = parametres(config);
     const erreurs = [], alertes = [];
     const erreur = (texte, ref, nature = "rgc") => erreurs.push({ texte, ref, nature });
     const alerte = (texte, ref) => alertes.push({ texte, ref });
@@ -326,6 +410,17 @@
       const places = siens.filter((m) => m.place);
       const dernier = places.reduce((a, m) => (!a || m.jour * 1440 + m.finJour > a.jour * 1440 + a.finJour ? m : a), null);
       s.fin = dernier ? { jour: dernier.jour, heure: enHeure(dernier.finJour) } : null;
+      const ecarts = attentes(places, matchs);
+      s.attente = {
+        moyenne: ecarts.length ? Math.round(ecarts.reduce((a, b) => a + b, 0) / ecarts.length) : 0,
+        max: ecarts.length ? Math.round(Math.max(...ecarts)) : 0,
+      };
+      s.ecarts = ecarts;
+      const premier = places.reduce((a, m) => (!a || m.jour * 1440 + m.debut < a.jour * 1440 + a.debut ? m : a), null);
+      s.premierMatch = premier ? { jour: premier.jour, heure: enHeure(premier.debut) } : null;
+      if (s.attente.max > p.attenteMax) {
+        alerte(`${s.nom} : un joueur pourrait attendre jusqu'à ${enDuree(s.attente.max)} entre deux matchs (objectif : ${enDuree(p.attenteMax)} au plus). Essayez « Proposer un échéancier » ou ajoutez des terrains.`, null);
+      }
       // Tours (échéancier publiable) : premier et dernier match de chaque tour.
       const tours = new Map();
       for (const m of places) {
@@ -394,19 +489,273 @@
       };
     });
 
+    const tous = series.flatMap((s) => s.ecarts || []);
+    const attente = {
+      moyenne: tous.length ? Math.round(tous.reduce((a, b) => a + b, 0) / tous.length) : 0,
+      max: tous.length ? Math.round(Math.max(...tous)) : 0,
+    };
+    for (const s of series) delete s.ecarts;
     const horaires = erreurs.filter((e) => e.nature === "horaire").length;
     alertes.push({ texte: `Durées retenues : ${p.dureeSimple} min en simple, ${p.dureeDouble} min en double, plus ${p.marge} % de marge (${p.marge + p.margeFinales} % pour les demi-finales et finales). L'échéancier reste indicatif et doit être mis à jour pendant la compétition.`, ref: REF.programmation, info: true });
     return {
       faisable: horaires === 0,                                        // tous les matchs trouvent une place
       conforme: !erreurs.some((e) => e.nature === "rgc" || e.nature === "limite"),
-      erreurs, alertes, series, jours,
+      erreurs, alertes, series, jours, attente,
       matchs: matchs.filter((m) => m.place).map((m) => ({
         serie: m.serie, libelle: m.libelle, jour: m.jour, terrain: m.terrain, debut: enHeure(m.debut), fin: enHeure(m.finJour),
-        debutMin: m.debut, finMin: m.finJour, phase: m.phase,
+        debutMin: m.debut, finMin: m.finJour, phase: m.phase, rencontre: m.rencontre,
       })),
       totalMatchs: matchs.length, parametres: p,
     };
   }
 
-  global.Echeancier = { verifier, repartirPoules, toursPoule, DUREES_A07, DISCIPLINES, FORMATS, TYPES_COMPETITION, REF, enHeure, enMinutes };
+  /* =====================================================================
+     Propositions : répartition des séries sur les jours, échéancier optimisé
+     ===================================================================== */
+
+  const copie = (x) => JSON.parse(JSON.stringify(x));
+
+  /** Note d'un échéancier (plus petit = meilleur). */
+  function note(r, config, reference) {
+    const rgc = r.erreurs.filter((e) => e.nature !== "horaire").length;
+    const incomplets = r.series.filter((s) => s.format === "POED" && s.qualifies && (s.qualifies & (s.qualifies - 1))).length;
+    const nonPlaces = r.series.reduce((t, s) => t + (s.nonPlaces || 0), 0);
+    // Journées longues pénalisées (au carré) : journées équilibrées, fin plus tôt pour les joueurs.
+    const fins = r.jours.reduce((t, j) => t + (j.finEstimee ? (enMinutes(j.finEstimee) - enMinutes(j.debut)) ** 2 / 120 : 0), 0);
+    const depassement = r.series.reduce((t, s) => t + Math.max(0, (s.attente?.max || 0) - r.parametres.attenteMax), 0);
+    const cumul = r.jours.reduce((t, j) => t + Math.max(0, j.cumulJoueur - 8), 0);
+    let changements = 0;
+    if (reference) {
+      config.series.forEach((s, i) => {
+        const a = reference.series[i];
+        if (s.format !== a.format || (s.format === "POED" && (s.taillePoule !== a.taillePoule || s.sortants !== a.sortants))) changements++;
+        if (s.format === "POED" && a.format === "POED" && s.sortants !== a.sortants) changements += 0.75;
+      });
+    }
+    return nonPlaces * 1e6 + rgc * 1e5 + cumul * 500 + incomplets * 1500 + depassement * 60 +
+      r.attente.max * 3 + r.attente.moyenne * 5 + fins + changements * 400;
+  }
+
+  /** Estimation rapide d'une série (sans programmation) : travail, chemin critique, matchs par joueur. */
+  function estimer(s, i, p) {
+    const matchs = [];
+    const r = preparerSerie({ ...s, jourDebut: 0, jourFin: 0 }, i, { ...p, jours: [p.jours[0] || { debut: 0, fin: 0, terrains: 1 }] }, matchs);
+    let chaine = 0;
+    const niveau = new Array(matchs.length).fill(0);
+    const suivants = matchs.map(() => []);
+    for (const m of matchs) for (const d of m.deps) suivants[d].push(m.id);
+    for (let k = matchs.length - 1; k >= 0; k--) {
+      const m = matchs[k];
+      const poule = m.phase === "poule" ? (m.tours - 1 - m.ordre) * (m.duree + p.repos) : 0;
+      niveau[k] = m.duree + poule + (suivants[k].length ? p.repos + Math.max(...suivants[k].map((x) => niveau[x])) : 0);
+      chaine = Math.max(chaine, niveau[k]);
+    }
+    return { travail: matchs.reduce((t, m) => t + m.duree, 0), chaine, maxJoueur: r.maxMatchsJoueur, type: r.type };
+  }
+
+  /** Propose un jour (ou deux jours consécutifs) pour chaque série : charge équilibrée, chaque série
+   *  tient dans sa journée, disciplines d'un même joueur réparties pour rester sous 8 matchs par jour. */
+  function repartirJours(config) {
+    const p = parametres(config);
+    const n = p.jours.length;
+    const resultat = copie(config);
+    if (!n || !config.series?.length) return { config: resultat, verification: verifier(resultat), notes: [] };
+    const infos = config.series.map((s, i) => estimer(s, i, p));
+    const plage = p.jours.map((j, d) => {
+      const limite = d === n - 1 && !j.veilleFerie ? Math.min(j.fin, TYPES_COMPETITION[p.type].fin) : j.fin;
+      return Math.max(1, limite - j.debut);
+    });
+    const capacite = p.jours.map((j, d) => Math.max(1, j.terrains) * plage[d]);
+    const choix = [];
+    for (let d = 0; d < n; d++) choix.push([d, d]);
+    for (let d = 0; d < n - 1; d++) choix.push([d, d + 1]);
+
+    const cout = (affectation) => {
+      const charge = new Array(n).fill(0);
+      const parType = p.jours.map(() => ({ simple: 0, double: 0, mixte: 0 }));
+      let c = 0;
+      affectation.forEach((option, i) => {
+        if (!option) return;
+        const [a, b] = option, info = infos[i], jours = b - a + 1;
+        for (let d = a; d <= b; d++) {
+          charge[d] += info.travail / jours / capacite[d];
+          parType[d][info.type] = Math.max(parType[d][info.type], Math.ceil(info.maxJoueur / jours));
+        }
+        if (jours === 1 && info.chaine > 0.9 * plage[a]) c += 800;
+        if (jours > 1) c += 60;
+      });
+      for (let d = 0; d < n; d++) {
+        if (charge[d] > 0.8) c += 2000 * (charge[d] - 0.8);
+        c += 100 * charge[d] * charge[d];
+        const cumul = parType[d].simple + parType[d].double + parType[d].mixte;
+        if (cumul > 8) c += 150 * (cumul - 8);
+        c += 2 * cumul;
+      }
+      return c;
+    };
+
+    // Glouton (séries les plus lourdes d'abord), puis améliorations une série à la fois.
+    const affectation = new Array(infos.length).fill(null);
+    const ordre = infos.map((_, i) => i).sort((a, b) => infos[b].travail - infos[a].travail);
+    for (const i of ordre) {
+      let meilleur = null, meilleurCout = Infinity;
+      for (const option of choix) {
+        affectation[i] = option;
+        const c = cout(affectation);
+        if (c < meilleurCout - 1e-9) { meilleur = option; meilleurCout = c; }
+      }
+      affectation[i] = meilleur;
+    }
+    for (let passe = 0; passe < 30; passe++) {
+      let ameliore = false;
+      for (const i of ordre) {
+        const actuel = affectation[i];
+        let meilleurCout = cout(affectation), meilleur = actuel;
+        for (const option of choix) {
+          affectation[i] = option;
+          const c = cout(affectation);
+          if (c < meilleurCout - 1e-9) { meilleur = option; meilleurCout = c; }
+        }
+        affectation[i] = meilleur;
+        if (meilleur !== actuel) ameliore = true;
+      }
+      if (!ameliore) break;
+    }
+    resultat.series.forEach((s, i) => { [s.jourDebut, s.jourFin] = affectation[i]; });
+
+    // Autres points de départ : chaque discipline (simple, double, mixte) sur un jour, toutes combinaisons.
+    let verification = verifier(resultat), score = note(verification, resultat);
+    for (let code = 0; code < n ** 3; code++) {
+      const jourDe = { simple: code % n, double: Math.floor(code / n) % n, mixte: Math.floor(code / n / n) % n };
+      const essai = copie(resultat);
+      essai.series.forEach((s, i) => { s.jourDebut = s.jourFin = jourDe[infos[i].type]; });
+      const re = verifier(essai), sc = note(re, essai);
+      if (sc < score - 1e-6) { resultat.series.forEach((s, i) => { s.jourDebut = essai.series[i].jourDebut; s.jourFin = essai.series[i].jourFin; }); verification = re; score = sc; }
+    }
+
+    // Affinage avec la programmation complète (heures de fin réelles, attente des joueurs).
+    for (let passe = 0; passe < 3; passe++) {
+      let ameliore = false;
+      for (const i of ordre) {
+        for (const [a, b] of choix) {
+          const s = resultat.series[i];
+          if (s.jourDebut === a && s.jourFin === b) continue;
+          const essai = copie(resultat);
+          [essai.series[i].jourDebut, essai.series[i].jourFin] = [a, b];
+          const re = verifier(essai), sc = note(re, essai);
+          if (sc < score - 1e-6) { resultat.series[i].jourDebut = a; resultat.series[i].jourFin = b; verification = re; score = sc; ameliore = true; }
+        }
+      }
+      if (!ameliore) break;
+    }
+    // Une série qui ne tient toujours pas déborde sur le jour suivant.
+    for (let essai = 0; essai < resultat.series.length && !verification.faisable; essai++) {
+      const bloquee = verification.series.find((s, i) => s.nonPlaces && resultat.series[i].jourFin < n - 1);
+      if (!bloquee) break;
+      resultat.series[bloquee.index].jourFin++;
+      verification = verifier(resultat);
+    }
+    return { config: resultat, verification };
+  }
+
+  /** Formats possibles (conformes au RGC) pour une série, le format saisi en premier. */
+  function formatsPossibles(s) {
+    const n = Math.floor(Number(s.inscrits) || 0);
+    const r = [{ format: s.format, taillePoule: s.taillePoule, sortants: s.sortants }];
+    if (n >= 6 && n <= 32 && (s.format === "POED" || s.format === "PO" && n > 7 || s.format === "ED" && n < 8)) {
+      for (const sortants of [2, 1]) {
+        for (const taille of [4, 3, 5, 6]) {
+          const poules = repartirPoules(n, taille);
+          if (poules && poules.length * sortants >= 2) r.push({ format: "POED", taillePoule: taille, sortants });
+        }
+      }
+    }
+    if (n >= 33 && s.format !== "ED") r.push({ format: "ED" });
+    if (n >= 3 && n <= 7 && s.format !== "PO") r.push({ format: "PO" });
+    return r;
+  }
+
+  /** Échéancier proposé par l'application : répartition des jours, formats (dans le respect du RGC
+   *  et au plus près de la saisie) pour finir à l'heure avec le moins d'attente possible. */
+  function proposer(config) {
+    const reference = copie(config);
+    let meilleur = repartirJours(config).config;
+    let r = verifier(meilleur), score = note(r, meilleur, reference);
+    const depart = verifier(reference);
+    if (note(depart, reference, reference) < score) { meilleur = copie(reference); r = depart; score = note(depart, reference, reference); }
+    for (let passe = 0; passe < 2; passe++) {
+      let ameliore = false;
+      meilleur.series.forEach((s, i) => {
+        for (const f of formatsPossibles(reference.series[i])) {
+          if (f.format === s.format && (f.format !== "POED" || (f.taillePoule === s.taillePoule && f.sortants === s.sortants))) continue;
+          const essai = copie(meilleur);
+          Object.assign(essai.series[i], f);
+          const re = verifier(essai), sc = note(re, essai, reference);
+          if (sc < score - 1e-6) { meilleur = essai; r = re; score = sc; ameliore = true; }
+        }
+      });
+      const reparti = repartirJours(meilleur).config;
+      const re = verifier(reparti), sc = note(re, reparti, reference);
+      if (sc < score - 1e-6) { meilleur = reparti; r = re; score = sc; ameliore = true; }
+      if (!ameliore) break;
+    }
+    return { config: meilleur, verification: r };
+  }
+
+  /** Différences entre deux configurations (pour afficher une proposition). */
+  function differences(avant, apres) {
+    const jours = (s) => (s.jourDebut === s.jourFin ? `jour ${s.jourDebut + 1}` : `jours ${s.jourDebut + 1}-${s.jourFin + 1}`);
+    const format = (s) => (s.format === "POED" ? `poules de ${s.taillePoule}, ${s.sortants} sortant${s.sortants > 1 ? "s" : ""}` : FORMATS[s.format]);
+    return apres.series.map((s, i) => {
+      const a = avant.series[i] || s, changes = [];
+      if (a.jourDebut !== s.jourDebut || a.jourFin !== s.jourFin) changes.push(`${jours(a)} → ${jours(s)}`);
+      if (format(a) !== format(s)) changes.push(`${format(a)} → ${format(s)}`);
+      return { nom: s.nom || `Série ${i + 1}`, changes };
+    });
+  }
+
+  /** Message envoyé à l'IA : la compétition et sa vérification, sans données personnelles. */
+  function messageIA(config) {
+    const r = verifier(config);
+    return JSON.stringify({
+      competition: {
+        type: TYPES_COMPETITION[r.parametres.type].nom, reposMinutes: r.parametres.repos, attenteMaxVisee: r.parametres.attenteMax,
+        dureeSimple: r.parametres.dureeSimple, dureeDouble: r.parametres.dureeDouble,
+        jours: config.jours.map((j, d) => ({ jour: d, debut: j.debut, fin: j.fin, terrains: j.terrains, veilleFerie: !!j.veilleFerie, limiteFin: r.jours[d]?.limite })),
+      },
+      series: config.series.map((s, i) => ({
+        index: i, nom: s.nom, discipline: s.discipline, inscrits: s.inscrits, format: s.format, taillePoule: s.taillePoule,
+        sortants: s.sortants, jourDebut: s.jourDebut, jourFin: s.jourFin,
+      })),
+      verification: {
+        horairePasse: r.faisable, conformeRGC: r.conforme,
+        jours: r.jours.map((j) => ({ jour: j.numero - 1, finEstimee: j.finEstimee, occupation: j.occupation, matchsMaxParJoueur: j.cumulJoueur })),
+        series: r.series.map((s) => ({ index: s.index, resume: s.resume, matchs: s.nbMatchs, fin: s.fin, attenteMoyenne: s.attente?.moyenne, attenteMax: s.attente?.max, nonPlaces: s.nonPlaces })),
+        erreurs: r.erreurs.map((e) => e.texte), alertes: r.alertes.filter((a) => !a.info).map((a) => a.texte),
+      },
+    });
+  }
+
+  /** Lit la réponse de l'IA et l'applique à une copie de la configuration (champs contrôlés). */
+  function lirePropositionIA(config, texte) {
+    const debut = texte.indexOf("{"), fin = texte.lastIndexOf("}");
+    if (debut < 0 || fin <= debut) throw new Error("la réponse de l'IA ne contient pas de proposition (JSON) lisible");
+    let donnees;
+    try { donnees = JSON.parse(texte.slice(debut, fin + 1)); } catch (e) { throw new Error("la proposition de l'IA n'est pas un JSON valide"); }
+    const resultat = copie(config), n = config.jours.length;
+    for (const x of Array.isArray(donnees.series) ? donnees.series : []) {
+      const s = resultat.series[Number(x.index)];
+      if (!s) continue;
+      if (FORMATS[x.format]) s.format = x.format;
+      if ([3, 4, 5, 6].includes(Number(x.taillePoule))) s.taillePoule = Number(x.taillePoule);
+      if ([1, 2].includes(Number(x.sortants))) s.sortants = Number(x.sortants);
+      const a = Number(x.jourDebut), b = Number(x.jourFin ?? x.jourDebut);
+      if (Number.isInteger(a) && a >= 0 && a < n) s.jourDebut = a;
+      if (Number.isInteger(b) && b >= s.jourDebut && b < n) s.jourFin = b;
+      if (s.jourFin < s.jourDebut) s.jourFin = s.jourDebut;
+    }
+    return { config: resultat, explication: String(donnees.explication || "").slice(0, 2000) };
+  }
+
+  global.Echeancier = { repartirJours, proposer, differences, messageIA, lirePropositionIA, note, verifier, enDuree, repartirPoules, toursPoule, DUREES_A07, DISCIPLINES, FORMATS, TYPES_COMPETITION, REF, enHeure, enMinutes };
 })(typeof window !== "undefined" ? window : globalThis);
