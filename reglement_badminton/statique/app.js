@@ -67,7 +67,7 @@ document.querySelectorAll(".onglet").forEach((b) => b.addEventListener("click", 
    ========================================================================= */
 
 const STATIQUE = !!window.MODE_STATIQUE;
-const CONFIG_APP = window.CONFIG_APP || { depot: "nathan33670-spec/Reglement-Badminton", relaisSuggestions: "" };
+const CONFIG_APP = window.CONFIG_APP || { depot: "nathan33670-spec/Reglement-Badminton", relais: "" };
 const URL_RELEASES = `https://github.com/${CONFIG_APP.depot}/releases/latest`;
 let moteurStatique = null;
 
@@ -412,12 +412,17 @@ function remplirReglagesIA(id) {
   $("#bloc-ia-url").hidden = !f.url_modifiable;
   $("#ia-url").value = f.url_modifiable ? (f.url || "") : "";
   $("#ia-cle").value = "";
-  $("#ia-cle").placeholder = f.cle_definie ? "•••••• (enregistrée, laisser vide pour la garder)" : (f.cle_requise ? "collez votre clé ici" : "aucune (facultative)");
+  $("#ia-cle").placeholder = f.cle_definie ? "•••••• (enregistrée, laisser vide pour la garder)"
+    : f.cle_relais ? "facultative : le relais fournit une clé" : (f.cle_requise ? "collez votre clé ici" : "aucune (facultative)");
+  const relais = ia.relais || {};
+  $("#bloc-ia-relais").hidden = !relais.disponible || !(relais.relayables || []).includes(id);
+  $("#ia-relais").checked = relais.viaRelais !== false;
   $("#lien-cle-ia").hidden = !f.lien_cle;
   $("#lien-cle-ia").href = f.lien_cle || "#";
   $("#ia-effacer-cle").checked = false;
   $("#ia-effacer-cle").parentElement.hidden = !f.cle_definie;
-  $("#ia-confidentialite").textContent = f.confidentialite ? `Confidentialité : ${f.confidentialite}` : "";
+  $("#ia-confidentialite").textContent = (f.confidentialite ? `Confidentialité : ${f.confidentialite}` : "") +
+    (f.par_relais ? " Les échanges passent par le relais en ligne du projet, qui ne les enregistre pas." : "");
   $("#ia-stockage").textContent = STATIQUE
     ? "Vos réglages et clés restent dans ce navigateur (stockage local) : ils ne sont envoyés qu'au fournisseur choisi. Sur un ordinateur partagé, effacez la clé après usage."
     : `Réglages enregistrés sur cet ordinateur${ia.stockage ? ` (${ia.stockage})` : ""} ; la clé n'est jamais renvoyée à la page.`;
@@ -455,6 +460,7 @@ $("#reglages-ia").addEventListener("submit", async (ev) => {
   resultat.className = "resultat-test";
   resultat.textContent = "Connexion…";
   const corps = { fournisseur: $("#ia-fournisseur").value, tester: true };
+  if (!$("#bloc-ia-relais").hidden) corps.viaRelais = $("#ia-relais").checked;
   if (!$("#bloc-ia-url").hidden) corps.url = $("#ia-url").value.trim();
   if ($("#ia-cle").value.trim()) corps.cle = $("#ia-cle").value.trim();
   else if ($("#ia-effacer-cle").checked) corps.cle = "";
@@ -509,7 +515,7 @@ $("#bouton-suggestion").addEventListener("click", () => {
   $("#envoyer-suggestion").disabled = false;
   $("#sugg-contexte").checked = false;
   $("#sugg-contexte").parentElement.hidden = !etat.derniere;
-  $("#aide-suggestion").textContent = CONFIG_APP.relaisSuggestions
+  $("#aide-suggestion").textContent = CONFIG_APP.relais
     ? "Votre suggestion sera publiée anonymement dans les tickets (issues) du projet sur GitHub : aucun compte n'est nécessaire et aucune information sur vous n'est transmise."
     : "Votre suggestion ouvrira un ticket (issue) prérempli sur GitHub : il faut un compte GitHub pour le publier.";
   dialogue.showModal();
@@ -538,7 +544,7 @@ $("#form-suggestion").addEventListener("submit", async (ev) => {
   const s = contenuSuggestion();
   resultat.className = "resultat-test";
   if ($("#sugg-site").value) { dialogue.close(); return; } // champ piège rempli : robot
-  if (!CONFIG_APP.relaisSuggestions) {
+  if (!CONFIG_APP.relais) {
     const corps = `**Type :** ${s.type}\n**Version :** ${s.version} (saison ${s.saison})\n\n${s.description}`;
     const url = `https://github.com/${CONFIG_APP.depot}/issues/new?labels=suggestion&title=${encodeURIComponent("[Suggestion] " + s.titre)}&body=${encodeURIComponent(corps)}`;
     window.open(url, "_blank", "noopener");
@@ -549,7 +555,7 @@ $("#form-suggestion").addEventListener("submit", async (ev) => {
   $("#envoyer-suggestion").disabled = true;
   resultat.textContent = "Envoi…";
   try {
-    const rep = await fetch(CONFIG_APP.relaisSuggestions, {
+    const rep = await fetch(`${CONFIG_APP.relais}/suggestion`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...s, delai: Date.now() - ouvertureSuggestion }),

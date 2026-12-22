@@ -1,11 +1,12 @@
 """Écrit les réglages publics de l'application dans ``statique/config.js``.
 
-    python outils/configurer.py [URL_DU_RELAIS]   # défaut : variable URL_RELAIS_SUGGESTIONS
+    python outils/configurer.py [URL_DU_RELAIS]   # défaut : variable URL_RELAIS
 
 Utilisé par GitHub Actions avant de fabriquer l'exécutable ou le site, pour
-indiquer l'adresse du relais qui crée les suggestions anonymes
-(dossier ``relais-suggestions/``). Sans adresse, le bouton « Suggérer une
-amélioration » ouvre un ticket GitHub prérempli.
+indiquer l'adresse du relais en ligne (dossier ``relais/``) : suggestions
+anonymes et appels à l'IA sans passer par le réseau de l'utilisateur. Sans
+adresse, le bouton « Suggérer une amélioration » ouvre un ticket GitHub
+prérempli et l'IA est appelée directement.
 """
 
 from __future__ import annotations
@@ -30,15 +31,16 @@ def verifier_url(url: str) -> str:
 
 def ecrire_config(fichier: Path, relais: str, depot: str = DEPOT) -> None:
     texte = fichier.read_text(encoding="utf-8")
-    texte, n = re.subn(r'relaisSuggestions: ".*?",', f"relaisSuggestions: {json.dumps(verifier_url(relais))},", texte)
+    texte, n = re.subn(r'relais: ".*?",', f"relais: {json.dumps(verifier_url(relais).rstrip('/'))},", texte)
     if n != 1:
-        raise SystemExit(f"{fichier} : ligne relaisSuggestions introuvable")
+        raise SystemExit(f"{fichier} : ligne relais introuvable")
     texte = re.sub(r'depot: ".*?",', f"depot: {json.dumps(depot)},", texte)
     fichier.write_text(texte, encoding="utf-8")
 
 
 def depuis_environnement() -> tuple[str, str]:
-    return os.environ.get("URL_RELAIS_SUGGESTIONS", ""), os.environ.get("GITHUB_REPOSITORY", DEPOT)
+    relais = os.environ.get("URL_RELAIS") or os.environ.get("URL_RELAIS_SUGGESTIONS", "")
+    return relais, os.environ.get("GITHUB_REPOSITORY", DEPOT)
 
 
 if __name__ == "__main__":

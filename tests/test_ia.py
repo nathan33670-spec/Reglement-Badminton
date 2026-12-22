@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 from reglement_badminton import ia
-from reglement_badminton.ia import URL_PAR_DEFAUT, ConfigIA, filtrer_modeles, modele_prefere, nettoyer_mots_cles, normaliser_url
+from reglement_badminton.ia import FOURNISSEURS, URL_PAR_DEFAUT, ConfigIA, filtrer_modeles, modele_prefere, nettoyer_mots_cles, normaliser_url
 
 
 class FauxServeurOpenAI(BaseHTTPRequestHandler):
@@ -194,3 +194,54 @@ class TestServeurDistant(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FauxRelais(BaseHTTPRequestHandler):
+    """Imite le relais en ligne : /etat et /ia/<fournisseur>/..., avec une clé Gemini côté relais."""
+
+    recu: list = []
+
+    def log_message(self, *args):
+        pass
+
+    def _json(self, donnees, statut=200):
+        corps = json.dumps(donnees).encode()
+        self.send_response(statut)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(corps)))
+        self.end_headers()
+        self.wfile.write(corps)
+
+    def do_GET(self):
+        FauxRelais.recu.append((self.path, self.headers.get("Origin"), self.headers.get("Authorization")))
+        if self.headers.get("Origin") != "http://127.0.0.1":
+            return self._json({"erreur": "origine non autorisée"}, 403)
+        if self.path == "/etat":
+            return self._json({"cleServeur": ["gemini"]})
+        if self.path == "/ia/gemini/models":
+            return self._json({"data": [{"id": "models/gemini-2.5-flash"}]})
+        self._json({"erreur": "route inconnue"}, 404)
+
+
+class TestRelais(unittest.TestCase):
+    def test_appels_par_le_relais(self):
+        serveur = ThreadingHTTPServer(("127.0.0.1", 0), FauxRelais)
+        threading.Thread(target=serveur.serve_forever, daemon=True).start()
+        try:
+            config = ConfigIA(fichier=Path(tempfile.mkdtemp()) / "c.json", fournisseur="gemini")
+            config.relais = f"http://127.0.0.1:{serveur.server_address[1]}"
+            self.assertEqual(config.url, f"{config.relais}/ia/gemini")
+            self.assertFalse(config.cle_requise())                      # le relais fournit une clé Gemini
+            self.assertEqual(config.tester(), ["gemini-2.5-flash"])
+            chemin, origine, autorisation = FauxRelais.recu[-1]
+            self.assertEqual((chemin, origine, autorisation), ("/ia/gemini/models", "http://127.0.0.1", None))
+            publique = config.publique()
+            self.assertTrue(publique["relais"]["actif"])
+            self.assertEqual(publique["relais"]["cleServeur"], ["gemini"])
+            # décoché : appel direct au fournisseur, clé de nouveau nécessaire
+            config.modifier(via_relais=False)
+            self.assertEqual(config.url, FOURNISSEURS["gemini"]["url"])
+            self.assertTrue(config.cle_requise())
+            self.assertFalse(json.loads(config.fichier.read_text())["via_relais"])
+        finally:
+            serveur.shutdown()

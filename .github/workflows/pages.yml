@@ -37,8 +37,8 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Construction du site
         env:
-          # Adresse du relais des suggestions anonymes (relais-suggestions/LISEZMOI.md), facultative.
-          URL_RELAIS_SUGGESTIONS: ${{ vars.URL_RELAIS_SUGGESTIONS }}
+          # Adresse du relais en ligne (relais/LISEZMOI.md) : suggestions anonymes et IA, facultative.
+          URL_RELAIS: ${{ vars.URL_RELAIS || vars.URL_RELAIS_SUGGESTIONS }}
         run: python outils/construire_site.py site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

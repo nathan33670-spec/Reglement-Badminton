@@ -75,3 +75,55 @@ test("limite de débit facultative", async () => {
   const env = { ...ENV, LIMITEUR: { limit: async () => ({ success: false }) } };
   assert.equal((await relais.fetch(requete(BON), env)).status, 429);
 });
+
+// ---------- relais de l'IA ----------
+
+function simulerIA() {
+  const appels = [];
+  globalThis.fetch = async (url, options) => {
+    appels.push({ url, options });
+    return new Response(JSON.stringify({ data: [{ id: "models/gemini-2.5-flash" }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  return appels;
+}
+const appelIA = (chemin, { methode = "GET", cle = null, origine = "https://exemple.github.io", corps } = {}) => new Request(`https://relais.exemple${chemin}`, {
+  method: methode, headers: { Origin: origine, "Content-Type": "application/json", ...(cle ? { Authorization: `Bearer ${cle}` } : {}) },
+  body: corps,
+});
+
+test("relaie les appels à Gemini avec la clé de l'utilisateur", async () => {
+  const appels = simulerIA();
+  const r = await relais.fetch(appelIA("/ia/gemini/models", { cle: "AIza-utilisateur" }), ENV);
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("Access-Control-Allow-Origin"), "https://exemple.github.io");
+  assert.equal(appels[0].url, "https://generativelanguage.googleapis.com/v1beta/openai/models");
+  assert.equal(appels[0].options.headers.Authorization, "Bearer AIza-utilisateur");
+  const chat = await relais.fetch(appelIA("/ia/mistral/chat/completions", { methode: "POST", cle: "m", corps: '{"model":"x"}' }), ENV);
+  assert.equal(chat.status, 200);
+  assert.equal(appels[1].url, "https://api.mistral.ai/v1/chat/completions");
+  assert.equal(appels[1].options.body, '{"model":"x"}');
+});
+
+test("clé Gemini du relais quand l'utilisateur n'en a pas", async () => {
+  const appels = simulerIA();
+  assert.equal((await relais.fetch(appelIA("/ia/gemini/models"), ENV)).status, 401);       // ni clé utilisateur, ni clé relais
+  assert.equal(appels.length, 0);
+  const env = { ...ENV, GEMINI_API_KEY: "AIza-relais" };
+  assert.equal((await relais.fetch(appelIA("/ia/gemini/models"), env)).status, 200);
+  assert.equal(appels[0].options.headers.Authorization, "Bearer AIza-relais");
+  assert.equal((await relais.fetch(appelIA("/ia/openai/models"), env)).status, 401);       // clé relais : Gemini seulement
+  const etat = await (await relais.fetch(appelIA("/etat"), env)).json();
+  assert.deepEqual(etat.cleServeur, ["gemini"]);
+  assert.ok(!JSON.stringify(etat).includes("AIza"));
+});
+
+test("routes et méthodes limitées, origines contrôlées", async () => {
+  const appels = simulerIA();
+  assert.equal((await relais.fetch(appelIA("/ia/pirate/models", { cle: "k" }), ENV)).status, 404);
+  assert.equal((await relais.fetch(appelIA("/ia/gemini/files", { cle: "k" }), ENV)).status, 404);
+  assert.equal((await relais.fetch(appelIA("/ia/gemini/models", { methode: "POST", cle: "k", corps: "{}" }), ENV)).status, 405);
+  assert.equal((await relais.fetch(appelIA("/ia/gemini/models", { cle: "k", origine: "https://pirate.exemple" }), ENV)).status, 403);
+  assert.equal(appels.length, 0);
+  const limite = { ...ENV, LIMITEUR_IA: { limit: async () => ({ success: false }) } };
+  assert.equal((await relais.fetch(appelIA("/ia/gemini/models", { cle: "k" }), limite)).status, 429);
+});

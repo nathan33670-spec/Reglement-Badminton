@@ -20,7 +20,7 @@
       try { r = JSON.parse(localStorage.getItem(CLE_STOCKAGE) || "{}"); } catch (e) { r = {}; }
       const reglages = {};
       for (const id of Object.keys(fournisseurs)) reglages[id] = { url: "", cle: "", modele: "", ...(r.fournisseurs || {})[id] };
-      return { actif: fournisseurs[r.actif] ? r.actif : "local", fournisseurs: reglages };
+      return { actif: fournisseurs[r.actif] ? r.actif : "local", fournisseurs: reglages, viaRelais: r.viaRelais !== false };
     }
     let etatStocke = lire();
     const ecrire = () => localStorage.setItem(CLE_STOCKAGE, JSON.stringify(etatStocke));
@@ -36,9 +36,26 @@
       return url;
     }
 
+    // Relais en ligne (config.js) : le navigateur ne contacte que lui, il appelle le fournisseur.
+    const RELAIS = String((global.CONFIG_APP && global.CONFIG_APP.relais) || "").replace(/\/+$/, "");
+    const RELAYABLES = ["gemini", "openai", "mistral"];
+    let etatRelais = { cleServeur: [] };
+    let promesseRelais = null;
+    const chargerRelais = () => {
+      if (!RELAIS) return Promise.resolve(etatRelais);
+      if (!promesseRelais) {
+        promesseRelais = fetch(`${RELAIS}/etat`, { cache: "no-store" }).then((r) => r.json())
+          .then((e) => { etatRelais = { cleServeur: e.cleServeur || [] }; return etatRelais; })
+          .catch(() => etatRelais);
+      }
+      return promesseRelais;
+    };
+    const parRelais = (id = etatStocke.actif) => !!RELAIS && etatStocke.viaRelais && RELAYABLES.includes(id);
+    const cleRequise = (id = etatStocke.actif) => fournisseurs[id].cle_requise && !(parRelais(id) && etatRelais.cleServeur.includes(id));
     const actif = () => fournisseurs[etatStocke.actif];
     const reglagesActifs = () => etatStocke.fournisseurs[etatStocke.actif];
-    const urlActive = () => (actif().url_modifiable ? normaliserUrl(reglagesActifs().url, actif().url || urlParDefaut) : actif().url);
+    const urlActive = () => (parRelais() ? `${RELAIS}/ia/${etatStocke.actif}`
+      : actif().url_modifiable ? normaliserUrl(reglagesActifs().url, actif().url || urlParDefaut) : actif().url);
 
     function filtrerModeles(ids) {
       const propres = [...new Set(ids.map((i) => i.replace(/^models\//, "")))];
@@ -58,6 +75,7 @@
      *  un réseau qui bloque le fournisseur (proxy d'entreprise, pare-feu, bloqueur) d'une requête refusée. */
     async function diagnostiquer(url, f, erreur) {
       const hote = new URL(url).hostname;
+      const relais = parRelais();
       if (typeof navigator !== "undefined" && navigator.onLine === false) return "pas de connexion Internet (appareil hors ligne).";
       let joignable = false;
       try {
@@ -77,6 +95,10 @@
         return `${hote} est joignable mais la requête a été refusée par le navigateur (${erreur.message || erreur.name}). ` +
           "Recollez la clé d'API (sans espace ni retour à la ligne) ; si le problème persiste, désactivez les extensions " +
           "(bloqueur de publicité, antivirus web) pour ce site.";
+      }
+      if (relais) {
+        return `le relais en ligne (${hote}) est injoignable depuis ce réseau. Votre réseau (proxy ou pare-feu d'entreprise) ` +
+          "le bloque peut-être : demandez au service informatique d'autoriser ce domaine, ou essayez un autre réseau.";
       }
       return `votre réseau bloque l'accès à ${hote} (${f.nom}). C'est le cas de nombreux réseaux d'entreprise ` +
         "(proxy ou pare-feu qui filtre les services d'IA), de certains bloqueurs ou VPN. Pour vérifier : ouvrez " +
@@ -100,7 +122,8 @@
 
     async function requete(chemin, corps = null, delai = 8000) {
       const f = actif(), r = reglagesActifs(), url = urlActive();
-      if (f.cle_requise && !r.cle) throw new Error(`clé d'API ${f.nom} manquante (bouton « Réglages IA »)`);
+      await chargerRelais();
+      if (cleRequise() && !r.cle) throw new Error(`clé d'API ${f.nom} manquante (bouton « Réglages IA »)`);
       const entetes = { "Content-Type": "application/json" };
       if (r.cle) entetes.Authorization = `Bearer ${r.cle}`;
       const abandon = new AbortController();
@@ -172,11 +195,13 @@
       return {
         actif: etatStocke.actif, nom: actif().nom, url: urlActive(), cle_definie: !!reglagesActifs().cle,
         modele: reglagesActifs().modele, stockage: "ce navigateur",
+        relais: { disponible: !!RELAIS, actif: parRelais(), viaRelais: etatStocke.viaRelais, relayables: RELAYABLES, cleServeur: etatRelais.cleServeur },
         fournisseurs: config.fournisseurs.map((f) => {
           const r = etatStocke.fournisseurs[f.id];
           return {
             id: f.id, nom: f.nom, url: f.url_modifiable ? (r.url || f.url) : f.url, url_modifiable: f.url_modifiable,
-            cle_requise: f.cle_requise, cle_definie: !!r.cle, modele: r.modele, lien_cle: f.lien_cle || "",
+            cle_requise: cleRequise(f.id), cle_definie: !!r.cle, modele: r.modele, lien_cle: f.lien_cle || "",
+            par_relais: parRelais(f.id), cle_relais: parRelais(f.id) && etatRelais.cleServeur.includes(f.id),
             aide: f.aide || "", confidentialite: f.confidentialite || "",
           };
         }),
@@ -186,6 +211,7 @@
     return {
       /** Réglages publics (sans les clés) + modèles disponibles. */
       async etat(avecTest = false) {
+        await chargerRelais();
         const e = publique();
         e.modeles = cacheModeles[etatStocke.actif] || [];
         if (avecTest) {
@@ -195,7 +221,8 @@
         return e;
       },
       /** Enregistre les réglages (dans ce navigateur) puis teste la connexion si demandé. */
-      async modifier({ fournisseur, url, cle, modele, tester: avecTest = true }) {
+      async modifier({ fournisseur, url, cle, modele, viaRelais, tester: avecTest = true }) {
+        if (viaRelais !== undefined) etatStocke.viaRelais = !!viaRelais;
         if (fournisseur !== undefined) {
           if (!fournisseurs[fournisseur]) throw new Error(`fournisseur inconnu : ${fournisseur}`);
           etatStocke.actif = fournisseur;

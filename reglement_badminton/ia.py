@@ -37,6 +37,20 @@ from . import chemins, reseau
 
 CONFIG = json.loads((Path(__file__).resolve().parent / "statique" / "ia_config.json").read_text(encoding="utf-8"))
 FOURNISSEURS = {f["id"]: f for f in CONFIG["fournisseurs"]}
+RELAYABLES = ("gemini", "openai", "mistral")
+
+
+def lire_relais() -> str:
+    """Adresse du relais en ligne (statique/config.js, renseignée à la construction de la release)."""
+    try:
+        texte = (Path(__file__).resolve().parent / "statique" / "config.js").read_text(encoding="utf-8")
+        trouve = re.search(r'relais:\s*"([^"]*)"', texte)
+        return trouve.group(1).rstrip("/") if trouve else ""
+    except OSError:
+        return ""
+
+
+RELAIS = lire_relais()
 URL_PAR_DEFAUT = FOURNISSEURS["local"]["url"]
 
 
@@ -114,6 +128,9 @@ class ConfigIA:
         self._modeles: dict[str, list[str]] = {}
         self.reglages = {i: {"url": "", "cle": "", "modele": ""} for i in FOURNISSEURS}
         self.actif = "local"
+        self.relais = RELAIS
+        self.via_relais = True        # passer par le relais en ligne quand il existe
+        self._cle_serveur: list[str] | None = None
 
         # 3. Variables d'environnement
         env = os.environ.get
@@ -133,6 +150,8 @@ class ConfigIA:
                             self._fusionner(ident, valeurs)
                     if enregistre.get("actif") in FOURNISSEURS:
                         self.actif = enregistre["actif"]
+                    if isinstance(enregistre.get("via_relais"), bool):
+                        self.via_relais = enregistre["via_relais"]
                 else:  # ancien format (un seul serveur compatible OpenAI)
                     self._fusionner("local", enregistre)
             except (ValueError, OSError) as erreur:
@@ -162,9 +181,36 @@ class ConfigIA:
     def fournisseur(self) -> dict:
         return FOURNISSEURS[self.actif]
 
+    def par_relais(self, ident: str | None = None) -> bool:
+        return bool(self.relais) and self.via_relais and (ident or self.actif) in RELAYABLES
+
+    def cle_serveur(self) -> list[str]:
+        """Fournisseurs pour lesquels le relais a sa propre clé (demandé une fois)."""
+        if self._cle_serveur is None:
+            self._cle_serveur = []
+            if self.relais:
+                try:
+                    requete = urllib.request.Request(f"{self.relais}/etat", headers=self._entetes_relais())
+                    with reseau.ouvrir(requete, timeout=5) as reponse:
+                        self._cle_serveur = list(json.load(reponse).get("cleServeur") or [])
+                except Exception:  # relais injoignable : la clé de l'utilisateur reste nécessaire
+                    self._cle_serveur = None
+                    return []
+        return self._cle_serveur
+
+    def _entetes_relais(self) -> dict:
+        # Le relais n'accepte que le site en ligne et l'application locale (127.0.0.1).
+        return {"Origin": "http://127.0.0.1", "User-Agent": "reglement-badminton"}
+
+    def cle_requise(self, ident: str | None = None) -> bool:
+        ident = ident or self.actif
+        return FOURNISSEURS[ident]["cle_requise"] and not (self.par_relais(ident) and ident in self.cle_serveur())
+
     @property
     def url(self) -> str:
         f = self.fournisseur
+        if self.par_relais():
+            return f"{self.relais}/ia/{self.actif}"
         return self.reglages[self.actif]["url"] if f["url_modifiable"] else f["url"]
 
     @property
@@ -182,16 +228,21 @@ class ConfigIA:
             r = self.reglages[ident]
             fournisseurs.append({
                 "id": ident, "nom": f["nom"], "url": r["url"] if f["url_modifiable"] else f["url"],
-                "url_modifiable": f["url_modifiable"], "cle_requise": f["cle_requise"], "cle_definie": bool(r["cle"]),
+                "url_modifiable": f["url_modifiable"], "cle_requise": self.cle_requise(ident), "cle_definie": bool(r["cle"]),
+                "par_relais": self.par_relais(ident), "cle_relais": self.par_relais(ident) and ident in self.cle_serveur(),
                 "modele": r["modele"], "lien_cle": f.get("lien_cle", ""), "aide": f.get("aide", ""),
                 "confidentialite": f.get("confidentialite", ""),
             })
         return {"actif": self.actif, "nom": self.fournisseur["nom"], "url": self.url, "cle_definie": bool(self.cle),
-                "modele": self.modele, "fournisseurs": fournisseurs, "stockage": str(self.fichier)}
+                "modele": self.modele, "fournisseurs": fournisseurs, "stockage": str(self.fichier),
+                "relais": {"disponible": bool(self.relais), "actif": self.par_relais(), "viaRelais": self.via_relais,
+                           "relayables": list(RELAYABLES), "cleServeur": self.cle_serveur() if self.relais else []}}
 
     def modifier(self, url: str | None = None, cle: str | None = None, modele: str | None = None,
-                 fournisseur: str | None = None) -> None:
+                 fournisseur: str | None = None, via_relais: bool | None = None) -> None:
         with self._verrou:
+            if via_relais is not None:
+                self.via_relais = bool(via_relais)
             if fournisseur is not None:
                 if fournisseur not in FOURNISSEURS:
                     raise ValueError(f"fournisseur inconnu : {fournisseur}")
@@ -205,7 +256,7 @@ class ConfigIA:
                 r["modele"] = modele.strip()
             self._modeles.pop(self.actif, None)
             self.fichier.parent.mkdir(parents=True, exist_ok=True)
-            self.fichier.write_text(json.dumps({"actif": self.actif, "fournisseurs": self.reglages},
+            self.fichier.write_text(json.dumps({"actif": self.actif, "via_relais": self.via_relais, "fournisseurs": self.reglages},
                                                ensure_ascii=False, indent=1), encoding="utf-8")
 
     # -- appels HTTP -----------------------------------------------------------
@@ -213,9 +264,11 @@ class ConfigIA:
     def _requete(self, chemin: str, corps: dict | None = None, delai: float = 5) -> dict:
         if not self.url:
             raise RuntimeError("aucune adresse de serveur indiquée")
-        if self.fournisseur["cle_requise"] and not self.cle:
+        if self.cle_requise() and not self.cle:
             raise RuntimeError(f"clé d'API {self.fournisseur['nom']} manquante (bouton « Réglages IA »)")
         entetes = {"Content-Type": "application/json", "User-Agent": "reglement-badminton"}
+        if self.par_relais():
+            entetes.update(self._entetes_relais())
         if self.cle:
             entetes["Authorization"] = f"Bearer {self.cle}"
         donnees = json.dumps(corps).encode() if corps is not None else None
@@ -227,6 +280,9 @@ class ConfigIA:
             raise ErreurHTTP(erreur.code, message_erreur(erreur.code, erreur.read().decode(errors="replace"),
                                                          self.url + chemin, self.fournisseur)) from None
         except urllib.error.URLError as erreur:
+            if self.par_relais():
+                raise RuntimeError(f"relais en ligne injoignable ({self.relais}) : {erreur.reason}. Votre réseau (proxy "
+                                   "d'entreprise) le bloque peut-être ; décochez « passer par le relais » pour un appel direct.") from None
             raise RuntimeError(f"serveur injoignable ({self.url}) : {erreur.reason}") from None
 
     def modeles(self, delai: float = 2) -> list[str]:
