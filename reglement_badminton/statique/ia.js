@@ -54,6 +54,50 @@
       return disponibles[0] || "";
     }
 
+    /** Le navigateur n'indique pas pourquoi un appel échoue : on fait un second appel, minimal, pour distinguer
+     *  un réseau qui bloque le fournisseur (proxy d'entreprise, pare-feu, bloqueur) d'une requête refusée. */
+    async function diagnostiquer(url, f, erreur) {
+      const hote = new URL(url).hostname;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return "pas de connexion Internet (appareil hors ligne).";
+      let joignable = false;
+      try {
+        const abandon = new AbortController();
+        const minuteur = setTimeout(() => abandon.abort(), 6000);
+        await fetch(url + "/models", { mode: "no-cors", cache: "no-store", signal: abandon.signal });
+        clearTimeout(minuteur);
+        joignable = true;
+      } catch (e) { /* réseau bloqué ou serveur injoignable */ }
+      if (f.id === "local" || f.id === "autre") {
+        const ollama = f.id === "local" ? ` Pour Ollama, autorisez ce site : OLLAMA_ORIGINS=${location.origin} (puis redémarrez Ollama).` : "";
+        return joignable
+          ? `le serveur ${hote} répond mais refuse les appels depuis ce site (CORS).${ollama}`
+          : `connexion impossible à ${url} : serveur arrêté ou adresse incorrecte.${ollama}`;
+      }
+      if (joignable) {
+        return `${hote} est joignable mais la requête a été refusée par le navigateur (${erreur.message || erreur.name}). ` +
+          "Recollez la clé d'API (sans espace ni retour à la ligne) ; si le problème persiste, désactivez les extensions " +
+          "(bloqueur de publicité, antivirus web) pour ce site.";
+      }
+      return `votre réseau bloque l'accès à ${hote} (${f.nom}). C'est le cas de nombreux réseaux d'entreprise ` +
+        "(proxy ou pare-feu qui filtre les services d'IA), de certains bloqueurs ou VPN. Pour vérifier : ouvrez " +
+        `https://${hote}/v1beta/openai/models dans un onglet — un message « Please pass a valid API key » signifie que le ` +
+        "réseau passe, une page d'erreur ou de blocage qu'il est filtré. Solutions : un autre réseau (partage de connexion " +
+        "du téléphone), demander l'ouverture de ce domaine au service informatique, ou une IA locale (Ollama).";
+    }
+
+    /** Message lisible à partir d'une erreur HTTP (format d'erreur de Google, d'OpenAI…). */
+    function messageErreur(statut, texte, adresse, f) {
+      let detail = texte.slice(0, 300);
+      try {
+        let d = JSON.parse(texte);
+        if (Array.isArray(d)) d = d[0];
+        detail = (d.error && (d.error.message || d.error)) || d.message || detail;
+      } catch (e) { /* texte brut */ }
+      const cleRefusee = [400, 401, 403].includes(statut) && /key|clé|auth|token|unauthori|permission|credential/i.test(String(detail));
+      if (cleRefusee) return `${f.nom} a refusé la clé d'API (HTTP ${statut} : ${detail}). ${f.conseil_cle_refusee || ""}`.trim();
+      return `HTTP ${statut} sur ${adresse} : ${detail}`;
+    }
+
     async function requete(chemin, corps = null, delai = 8000) {
       const f = actif(), r = reglagesActifs(), url = urlActive();
       if (f.cle_requise && !r.cle) throw new Error(`clé d'API ${f.nom} manquante (bouton « Réglages IA »)`);
@@ -69,14 +113,13 @@
         });
       } catch (e) {
         if (e.name === "AbortError") throw new Error(`pas de réponse de ${url} (délai dépassé)`);
-        const ollama = f.id === "local" ? ` Pour Ollama, autorisez ce site : OLLAMA_ORIGINS=${location.origin}` : "";
-        throw new Error(`connexion impossible à ${url} : serveur arrêté, adresse incorrecte ou appels depuis un navigateur refusés.${ollama}`);
+        throw new Error(await diagnostiquer(url, f, e));
       } finally {
         clearTimeout(minuteur);
       }
       const texte = await reponse.text();
       if (!reponse.ok) {
-        const erreur = new Error(`HTTP ${reponse.status} sur ${url}${chemin} : ${texte.slice(0, 300)}`);
+        const erreur = new Error(messageErreur(reponse.status, texte, url + chemin, f));
         erreur.code = reponse.status;
         throw erreur;
       }
@@ -159,7 +202,11 @@
         }
         const r = reglagesActifs();
         if (url !== undefined && actif().url_modifiable) r.url = normaliserUrl(url, actif().url || urlParDefaut);
-        if (cle !== undefined) r.cle = cle.trim();
+        if (cle !== undefined) {
+          // Espaces, retours à la ligne et caractères invisibles collés avec la clé : retirés.
+          r.cle = cle.replace(/[\s\u200B-\u200F\u2060\uFEFF]/g, "");
+          if (/[^\x21-\x7E]/.test(r.cle)) throw new Error("la clé d'API contient des caractères inattendus : recopiez-la depuis le site du fournisseur");
+        }
         if (modele !== undefined) r.modele = modele.trim();
         delete cacheModeles[etatStocke.actif];
         ecrire();

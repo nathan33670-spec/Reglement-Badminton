@@ -82,6 +82,22 @@ def formater_extraits(question: str, passages: list[dict]) -> str:
     return "Extraits du règlement :\n\n" + "\n\n".join(extraits) + f"\n\nQuestion du juge-arbitre : {question}"
 
 
+def message_erreur(statut: int, texte: str, adresse: str, fournisseur: dict) -> str:
+    """Message lisible à partir d'une erreur HTTP (format d'erreur de Google, d'OpenAI…)."""
+    detail = texte[:300]
+    try:
+        d = json.loads(texte)
+        if isinstance(d, list) and d:
+            d = d[0]
+        erreur = d.get("error") if isinstance(d, dict) else None
+        detail = (erreur.get("message") if isinstance(erreur, dict) else erreur) or d.get("message") or detail
+    except (ValueError, AttributeError):
+        pass
+    if statut in (400, 401, 403) and re.search(r"key|clé|auth|token|unauthori|permission|credential", str(detail), re.I):
+        return f"{fournisseur['nom']} a refusé la clé d'API (HTTP {statut} : {detail}). {fournisseur.get('conseil_cle_refusee', '')}".strip()
+    return f"HTTP {statut} sur {adresse} : {detail}"
+
+
 def nettoyer_mots_cles(texte: str) -> str:
     ligne = next((l for l in texte.strip().splitlines() if l.strip()), "")
     ligne = re.sub(r"[^\w\s'-]", " ", ligne)
@@ -184,7 +200,7 @@ class ConfigIA:
             if url is not None and self.fournisseur["url_modifiable"]:
                 r["url"] = normaliser_url(url, self.fournisseur["url"] or URL_PAR_DEFAUT)
             if cle is not None:
-                r["cle"] = cle.strip()
+                r["cle"] = re.sub(r"[\s\u200b-\u200f\u2060\ufeff]", "", cle)  # espaces et caractères invisibles collés
             if modele is not None:
                 r["modele"] = modele.strip()
             self._modeles.pop(self.actif, None)
@@ -208,8 +224,8 @@ class ConfigIA:
             with reseau.ouvrir(requete, timeout=delai) as reponse:
                 return json.load(reponse)
         except urllib.error.HTTPError as erreur:
-            detail = erreur.read().decode(errors="replace")[:300]
-            raise ErreurHTTP(erreur.code, f"HTTP {erreur.code} sur {self.url}{chemin} : {detail}") from None
+            raise ErreurHTTP(erreur.code, message_erreur(erreur.code, erreur.read().decode(errors="replace"),
+                                                         self.url + chemin, self.fournisseur)) from None
         except urllib.error.URLError as erreur:
             raise RuntimeError(f"serveur injoignable ({self.url}) : {erreur.reason}") from None
 

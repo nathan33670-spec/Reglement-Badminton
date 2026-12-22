@@ -224,7 +224,7 @@
       afficherProposition(`${source} (${r.fournisseur || ""} · ${r.modele || ""})`, lu.config,
         lu.explication + " — Proposition vérifiée par l'application ci-dessous : contrôlez-la avant de l'appliquer.");
     } catch (e) {
-      $("#ech-proposition").innerHTML = `<h2>Proposition — ${source}</h2><p class="vide">L'IA n'a pas pu proposer d'échéancier : ${echapper(e.message || String(e))}</p>
+      $("#ech-proposition").innerHTML = `<h2>Proposition — ${source}</h2><p class="vide">L'IA n'a pas pu proposer d'échéancier : ${lier(e.message || String(e))}</p>
         <div class="actions-reglages"><button type="button" class="bouton" data-proposition="ignorer">Fermer</button></div>`;
     }
   });

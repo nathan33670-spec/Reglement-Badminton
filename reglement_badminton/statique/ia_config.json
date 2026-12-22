@@ -23,7 +23,7 @@
    "url_modifiable": false,
    "cle_requise": true,
    "lien_cle": "https://aistudio.google.com/apikey",
-   "aide": "Créez une clé d'API gratuite sur Google AI Studio, puis collez-la ci-dessous.",
+   "aide": "Créez une clé d'API gratuite sur Google AI Studio (bouton « Create API key ») : elle commence par « AIza ». Collez-la ci-dessous.",
    "confidentialite": "La question et les extraits du règlement sont envoyés à Google. Avec une clé gratuite, Google peut utiliser ces contenus pour améliorer ses services : n'y mettez pas de données personnelles (noms de joueurs…).",
    "preferes": [
     "gemini-2.5-flash",
@@ -32,7 +32,8 @@
    ],
    "parametres": {
     "reasoning_effort": "low"
-   }
+   },
+   "conseil_cle_refusee": "Créez une clé d'API sur Google AI Studio (https://aistudio.google.com/apikey, bouton « Create API key ») : elle commence par « AIza » et fait 39 caractères. Une clé Google Cloud ou un jeton d'un autre format (par exemple « AQ.… ») n'est pas accepté par l'API Gemini."
   },
   {
    "id": "openai",
@@ -48,7 +49,8 @@
     "gpt-4.1-mini",
     "gpt-4o-mini",
     "mini"
-   ]
+   ],
+   "conseil_cle_refusee": "Vérifiez la clé : recopiez-la depuis https://platform.openai.com/api-keys."
   },
   {
    "id": "mistral",
@@ -63,7 +65,8 @@
     "mistral-small-latest",
     "mistral-medium-latest",
     "small"
-   ]
+   ],
+   "conseil_cle_refusee": "Vérifiez la clé : recopiez-la depuis https://console.mistral.ai/api-keys."
   },
   {
    "id": "autre",
