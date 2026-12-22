@@ -17,6 +17,9 @@ function plier(texte) {
   }
   return r;
 }
+/** Texte échappé dont les adresses https:// deviennent des liens. */
+const lier = (texte) => echapper(texte).replace(/https:\/\/[^\s<"'—]+[^\s<"'—.,;:)]/g,
+  (u) => `<a class="lien" href="${u}" target="_blank" rel="noopener">${u}</a>`);
 const estLettre = (c) => !!c && /[\p{L}\p{N}]/u.test(c);
 
 /** Encadre de <mark> les intervalles [debut, fin[ d'un texte. */
@@ -372,7 +375,7 @@ async function redigerAvecIA(question, docs) {
       <p class="note-ia">Réponse générée par une IA à partir des extraits ci-dessus : contrôlez les références avant de décider.</p>`;
   } catch (e) {
     if (!boite.isConnected) return;
-    boite.innerHTML = `<h2>Réponse de l'IA</h2><p class="vide">L'IA n'a pas pu répondre : ${echapper(e.message || String(e))}</p>
+    boite.innerHTML = `<h2>Réponse de l'IA</h2><p class="vide">L'IA n'a pas pu répondre : ${lier(e.message || String(e))}</p>
       <p class="note-ia">Les passages ci-dessous restent valables. Vérifiez les « Réglages IA ».</p>`;
   }
 }
@@ -460,7 +463,7 @@ $("#reglages-ia").addEventListener("submit", async (ev) => {
     appliquerEtatIA(r);
     if (r.erreur) {
       resultat.classList.add("echec");
-      resultat.textContent = `Échec : ${r.erreur}`;
+      resultat.innerHTML = `Échec : ${lier(r.erreur)}`;
     } else if (!r.modeles.length) {
       resultat.classList.add("echec");
       resultat.textContent = r.actif === "local"

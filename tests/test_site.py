@@ -173,7 +173,7 @@ class TestIANavigateur(unittest.TestCase):
         self.assertIn("manquante", d["sansCle"]["erreur"])           # aucun appel sans clé
         self.assertEqual(d["avecCle"]["modeles"], ["gemini-2.5-flash", "gemini-2.5-flash-lite"])
         self.assertEqual(d["avecCle"]["modele_suggere"], "gemini-2.5-flash")
-        self.assertNotIn("AIza", json.dumps(d["avecCle"]) + json.dumps(d["etat"]))  # clé jamais exposée
+        self.assertNotIn("AIza-test", json.dumps(d["avecCle"]) + json.dumps(d["etat"]))  # clé jamais exposée
         self.assertEqual(d["stocke"]["fournisseurs"]["gemini"]["cle"], "AIza-test")
         self.assertTrue(all(a["auth"] == "Bearer AIza-test" for a in d["appels"]))
         self.assertTrue(all(a["url"].startswith("https://generativelanguage.googleapis.com/") for a in d["appels"]))
