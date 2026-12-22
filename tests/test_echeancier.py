@@ -71,7 +71,7 @@ class TestEcheancier(unittest.TestCase):
             script.write_text(SCRIPT, encoding="utf-8")
             cas.write_text(json.dumps(CAS), encoding="utf-8")
             sortie = subprocess.run(["node", str(script), str(RACINE / "reglement_badminton" / "statique" / "echeancier.js"),
-                                     str(cas)], capture_output=True, text=True, check=True, timeout=120).stdout
+                                     str(cas)], capture_output=True, text=True, encoding="utf-8", check=True, timeout=120).stdout
         cls.donnees = json.loads(sortie)
         cls.r = cls.donnees["resultats"]
 

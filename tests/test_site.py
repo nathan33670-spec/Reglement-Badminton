@@ -168,7 +168,7 @@ class TestIANavigateur(unittest.TestCase):
             script.write_text(SCRIPT_IA, encoding="utf-8")
             sortie = subprocess.run(["node", str(script), str(RACINE / "reglement_badminton" / "statique" / "ia.js"),
                                      str(RACINE / "reglement_badminton" / "statique" / "ia_config.json")],
-                                    capture_output=True, text=True, check=True, timeout=60).stdout
+                                    capture_output=True, text=True, encoding="utf-8", check=True, timeout=60).stdout
         d = json.loads(sortie)
         self.assertIn("manquante", d["sansCle"]["erreur"])           # aucun appel sans clé
         self.assertEqual(d["avecCle"]["modeles"], ["gemini-2.5-flash", "gemini-2.5-flash-lite"])
