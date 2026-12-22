@@ -180,6 +180,11 @@
         return { reponse, passages: resultat.passages, mots_cles: motsCles, avertissement,
                  modele: await modeleEffectif(), fournisseur: actif().nom };
       },
+      /** Proposition d'échéancier (réponse JSON de l'IA, vérifiée ensuite par l'application). */
+      async proposerEcheancier(message) {
+        const reponse = await discuter(config.consigne_echeancier, message, 180000);
+        return { reponse, modele: await modeleEffectif(), fournisseur: actif().nom };
+      },
       /** Efface toutes les clés et réglages enregistrés dans ce navigateur. */
       oublier() {
         localStorage.removeItem(CLE_STOCKAGE);

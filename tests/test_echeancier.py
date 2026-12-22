@@ -16,6 +16,17 @@ const sortie = {
   poules: Object.fromEntries([6, 7, 8, 9, 10, 11, 12, 13, 32, 40].map((n) => [n, [3, 4, 5, 6].map((t) => E.repartirPoules(n, t))])),
   resultats: Object.fromEntries(Object.entries(cas).map(([nom, c]) => [nom, E.verifier(c)])),
 };
+const surcharge = cas.tout_le_jour_1;
+const reparti = E.repartirJours(surcharge), propose = E.proposer(surcharge);
+sortie.repartition = { series: reparti.config.series, faisable: reparti.verification.faisable, attente: reparti.verification.attente,
+  note: E.note(reparti.verification, reparti.config) };
+sortie.proposition = { series: propose.config.series, faisable: propose.verification.faisable, conforme: propose.verification.conforme,
+  attente: propose.verification.attente };
+sortie.noteSaisie = E.note(E.verifier(surcharge), surcharge);
+const ia = E.lirePropositionIA(surcharge, 'Voici ma proposition :\\n```json\\n{"series":[{"index":0,"format":"XX","taillePoule":9,"sortants":5,"jourDebut":1,"jourFin":7,"inscrits":999},{"index":42,"format":"ED"}],"explication":"ok"}\\n```');
+sortie.ia = { serie0: ia.config.series[0], nb: ia.config.series.length, explication: ia.explication };
+try { E.lirePropositionIA(surcharge, "Je ne sais pas."); sortie.iaErreur = null; } catch (e) { sortie.iaErreur = e.message; }
+sortie.messageIA = JSON.parse(E.messageIA(surcharge));
 process.stdout.write(JSON.stringify(sortie));
 """
 
@@ -59,6 +70,9 @@ CAS = {
     "neuf_matchs_par_jour": variante(series=[serie(inscrits=32, taillePoule=6, sortants=2)]),   # poules de 5-6 → 5 + 4 tours
     "debut_7h": variante(jours=[{"debut": "07:00", "fin": "19:00", "terrains": 7}], series=EXEMPLE["series"][:1]),
     "tableau_incomplet": variante(series=[serie(inscrits=24, taillePoule=4, sortants=2)]),
+    "tout_le_jour_1": variante(series=[dict(s, jourDebut=0, jourFin=0) for s in EXEMPLE["series"]] + [
+        {"nom": "DX", "discipline": "DX", "inscrits": 16, "format": "POED", "taillePoule": 4, "sortants": 1, "jourDebut": 0, "jourFin": 0},
+        {"nom": "SD2", "discipline": "SD", "inscrits": 16, "format": "POED", "taillePoule": 4, "sortants": 2, "jourDebut": 0, "jourFin": 0}]),
 }
 
 
@@ -154,6 +168,45 @@ class TestEcheancier(unittest.TestCase):
         alertes = " ".join(a["texte"] for a in self.r["tableau_incomplet"]["alertes"])
         self.assertIn("pas « complet »", alertes)
         self.assertIn("tableau de 16", alertes)
+
+
+    def test_attente_des_joueurs(self):
+        r = self.r["exemple"]
+        self.assertLessEqual(r["attente"]["max"], r["parametres"]["attenteMax"])   # objectif 2 h tenu
+        for s in r["series"]:
+            self.assertIn("moyenne", s["attente"])
+            self.assertIsNotNone(s["premierMatch"])
+
+    def test_repartition_des_jours(self):
+        self.assertFalse(self.r["tout_le_jour_1"]["faisable"])                      # tout le jour 1 : ne passe pas
+        rep = self.donnees["repartition"]
+        self.assertTrue(rep["faisable"])
+        self.assertEqual({s["jourDebut"] for s in rep["series"]} | {s["jourFin"] for s in rep["series"]}, {0, 1})
+        self.assertLess(rep["note"], self.donnees["noteSaisie"])
+        for avant, apres in zip(CAS["tout_le_jour_1"]["series"], rep["series"]):  # seuls les jours changent
+            self.assertEqual((avant["format"], avant["inscrits"]), (apres["format"], apres["inscrits"]))
+
+    def test_proposition_de_l_application(self):
+        prop = self.donnees["proposition"]
+        self.assertTrue(prop["faisable"])
+        self.assertTrue(prop["conforme"])
+        for avant, apres in zip(CAS["tout_le_jour_1"]["series"], prop["series"]):
+            self.assertEqual(avant["inscrits"], apres["inscrits"])
+            self.assertEqual(avant["discipline"], apres["discipline"])
+
+    def test_proposition_ia_lue_et_controlee(self):
+        s0 = self.donnees["ia"]["serie0"]
+        avant = CAS["tout_le_jour_1"]["series"][0]
+        self.assertEqual(s0["format"], avant["format"])           # format inconnu ignoré
+        self.assertEqual(s0["taillePoule"], avant["taillePoule"])  # 9 refusé
+        self.assertEqual(s0["sortants"], avant["sortants"])        # 5 refusé
+        self.assertEqual(s0["inscrits"], avant["inscrits"])        # l'IA ne change pas les inscrits
+        self.assertEqual((s0["jourDebut"], s0["jourFin"]), (1, 1))  # jour 7 inexistant ramené
+        self.assertEqual(self.donnees["ia"]["nb"], len(CAS["tout_le_jour_1"]["series"]))
+        self.assertIn("JSON", self.donnees["iaErreur"])
+        msg = self.donnees["messageIA"]
+        self.assertEqual(len(msg["series"]), len(CAS["tout_le_jour_1"]["series"]))
+        self.assertIn("verification", msg)
 
 
 if __name__ == "__main__":

@@ -32,9 +32,16 @@ ses références. Elle existe en **version en ligne** (rien à installer, utilis
     dès 33 (annexe 12), 1 ou 2 sortants, tableau final complet (avec propositions de formats), repos de 20 à 30 min,
     pas de match avant 8 h ni après 23 h, fin à 19 h ou 21 h le dernier jour sauf veille de jour férié, 8 matchs au
     plus par joueur et par jour (aussi en cumul simple + double + mixte).
+  - **Propositions** : « 📅 Répartir les séries sur les jours » (journées équilibrées, chaque série tient dans sa
+    journée, disciplines d'un même joueur réparties), « ✨ Proposer un échéancier » (jours + formats conformes au RGC,
+    au plus près de la saisie, calculé hors ligne par l'application) et « 🤖 Proposer avec l'IA » (l'IA configurée
+    propose, l'application vérifie). Chaque proposition est comparée à la saisie (fin, attente, RGC) avant d'être appliquée.
+  - **Attente des joueurs** : la programmation enchaîne les séries commencées et sert d'abord les joueurs qui attendent
+    depuis le plus longtemps ; attente moyenne et maximale affichées, avec un objectif réglable (2 h par défaut).
   - Tous les matchs sont placés sur les terrains (repos respecté, séries qui avancent tour par tour) : verdict
     « ça passe / ça ne passe pas », heure de fin par jour et par série, **échéancier indicatif** (début de chaque
-    tour) imprimable et diagramme d'occupation des terrains. La saisie est conservée dans le navigateur.
+    tour), détail match par match (heure, terrain, rencontre), imprimable, et diagramme d'occupation des terrains.
+    La saisie est conservée dans le navigateur.
 - **Onglet « Textes inclus »** : la liste des textes, avec un lien vers la source officielle.
 - **💡 Suggérer une amélioration** : un formulaire qui crée un ticket (issue) sur GitHub — anonyme, sans compte,
   si le [relais de suggestions](relais-suggestions/LISEZMOI.md) est déployé.

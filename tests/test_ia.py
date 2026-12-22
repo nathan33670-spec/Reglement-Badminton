@@ -154,6 +154,15 @@ class TestServeurDistant(unittest.TestCase):
         self.assertIn("[1] Règles — 1. LE TERRAIN (page 3)", demande["messages"][1]["content"])
         self.assertIn("juge-arbitre", demande["messages"][0]["content"])
 
+    def test_proposition_echeancier(self):
+        config = self.config(url=self.url, cle="secret")
+        FauxServeurOpenAI.recu.clear()
+        config.proposer_echeancier('{"series": []}', "mistral:latest")
+        demande = FauxServeurOpenAI.recu[-1]
+        self.assertIn("échéancier", demande["messages"][0]["content"])
+        self.assertIn("JSON", demande["messages"][0]["content"])
+        self.assertEqual(demande["messages"][1]["content"], '{"series": []}')
+
     def test_mots_cles_et_modele_par_defaut(self):
         config = self.config(url=self.url, cle="secret")  # aucun modèle choisi
         self.assertEqual(config.rechercher_mots_cles("pause entre deux sets ?"), "intervalle set durée 60 secondes")

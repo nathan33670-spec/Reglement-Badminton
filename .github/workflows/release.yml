@@ -74,6 +74,9 @@ jobs:
 
   release:
     needs: [version, build]
+    # Publie les archives fabriquées même si un système n'a pas pu être construit
+    # (ex. machines macOS arm64 de GitHub indisponibles) ; il faut au moins Windows et Linux.
+    if: ${{ !cancelled() && needs.version.result == 'success' }}
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.version.outputs.version }}
@@ -86,6 +89,11 @@ jobs:
       - name: Publication de la release
         run: |
           ls -la artefacts
+          ls artefacts | grep -q windows-x64 && ls artefacts | grep -q linux-x64 || { echo "Archives Windows ou Linux manquantes"; exit 1; }
+          MANQUANTS=""
+          for plateforme in windows-x64 macos-arm64 macos-x64 linux-x64; do
+            ls artefacts | grep -q "$plateforme" || MANQUANTS="$MANQUANTS $plateforme"
+          done
           cat > notes.md <<NOTES
           Version portable (aucune installation) construite automatiquement depuis \`${GITHUB_SHA::7}\`.
 
@@ -100,6 +108,9 @@ jobs:
           son dossier de données (par défaut : \`data\` à côté du programme) et télécharge les textes officiels FFBaD.
           Le fichier \`LISEZMOI.txt\` de l'archive détaille le lancement (SmartScreen, Gatekeeper) et les options.
           NOTES
+          if [ -n "$MANQUANTS" ]; then
+            printf '\n> Non fabriqué(s) pour cette version (machine GitHub indisponible) :%s. Utilisez la version précédente pour ce système.\n' "$MANQUANTS" >> notes.md
+          fi
           gh release create "v${VERSION}" artefacts/* \
             --repo "${GITHUB_REPOSITORY}" \
             --target "${GITHUB_SHA}" \

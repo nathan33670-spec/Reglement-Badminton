@@ -255,6 +255,10 @@ class ConfigIA:
         """Reformule la question en mots-clés du vocabulaire des règlements."""
         return nettoyer_mots_cles(self._discuter(CONFIG["consigne_recherche"], question, modele, delai=60))
 
+    def proposer_echeancier(self, message: str, modele: str | None = None) -> str:
+        """Proposition d'échéancier (JSON) à partir de la compétition et de sa vérification."""
+        return self._discuter(CONFIG["consigne_echeancier"], message, modele, delai=180)
+
     def rediger_reponse(self, question: str, passages: list[dict], modele: str | None = None) -> str:
         return self._discuter(CONFIG["consigne_reponse"], formater_extraits(question, passages), modele)
 

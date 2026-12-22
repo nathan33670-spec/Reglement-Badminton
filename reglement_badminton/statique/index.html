@@ -123,6 +123,7 @@
             <label>Temps de repos (min, 20 à 30) <input id="ech-repos" type="number" min="0" max="90" step="1"></label>
             <label>Marge (temps morts, %) <input id="ech-marge" type="number" min="0" max="100" step="1"></label>
             <label>Marge en plus pour demi-finales et finales (%) <input id="ech-marge-finales" type="number" min="0" max="100" step="1"></label>
+            <label>Attente maximale visée entre deux matchs (min) <input id="ech-attente-max" type="number" min="30" max="600" step="10"></label>
             <label>Nombre de jours <select id="ech-nb-jours"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
           </div>
           <div class="tableau-defilant"><table class="table-jours">
@@ -133,6 +134,11 @@
         <section class="carte">
           <h2>Séries <span class="aide-inline">(autant que nécessaire)</span></h2>
           <div id="ech-series" class="liste-series"></div>
+          <div class="actions-reglages propositions">
+            <button type="button" id="ech-repartir" class="bouton" title="Choisit le jour de chaque série : journées équilibrées, chaque série tient dans sa journée, disciplines réparties">📅 Répartir les séries sur les jours</button>
+            <button type="button" id="ech-proposer" class="bouton" title="Jours et formats (dans le respect du RGC) pour finir à l'heure avec le moins d'attente possible">✨ Proposer un échéancier</button>
+            <button type="button" id="ech-proposer-ia" class="bouton" title="Proposition rédigée par l'IA configurée dans « Réglages IA », vérifiée par l'application">🤖 Proposer avec l'IA</button>
+          </div>
           <div class="actions-reglages">
             <button type="button" id="ech-ajouter" class="bouton principal">+ Ajouter une série</button>
             <button type="button" id="ech-exemple" class="bouton">Charger un exemple</button>
@@ -141,6 +147,7 @@
           </div>
         </section>
       </form>
+      <section id="ech-proposition" class="carte proposition" hidden aria-live="polite"></section>
       <section id="ech-resultats" class="resultats-echeancier" aria-live="polite"></section>
     </div>
   </main>
